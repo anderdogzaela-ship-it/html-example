@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão de Empréstimos</title>
+<meta name="description" content="Demonstração com dados fictícios: carteira de empréstimos, parcelas, cobranças, relatórios e atendimento por IA no WhatsApp com leitura de comprovante Pix, áudio e documento.">
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --ink:#17212b; --muted:#5d6b78; --line:#dde3e9;
+  --brand:#0f6e5a; --brand-soft:#e3f3ee; --warn:#a35a00; --warn-soft:#fdf1df;
+  --bad:#b3261e; --bad-soft:#fbe7e5; --ok:#1d7a3e; --ok-soft:#e5f5ea; --info:#1f5fa8; --info-soft:#e6eefa;
+  --chat:#efeae2; --bubble-in:#ffffff; --bubble-out:#d9fdd3; --shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1418; --card:#172026; --ink:#e6edf2; --muted:#9aa8b4; --line:#2a3741;
+    --brand:#3fbf9b; --brand-soft:#17342d; --warn:#f0b15a; --warn-soft:#3a2b14; --bad:#f28b82; --bad-soft:#3b1d1b;
+    --ok:#6fd08c; --ok-soft:#173523; --info:#8ab4f8; --info-soft:#1a2a40; --chat:#0b141a; --bubble-in:#202c33; --bubble-out:#005c4b; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+    --bg:#0f1418; --card:#172026; --ink:#e6edf2; --muted:#9aa8b4; --line:#2a3741;
+    --brand:#3fbf9b; --brand-soft:#17342d; --warn:#f0b15a; --warn-soft:#3a2b14; --bad:#f28b82; --bad-soft:#3b1d1b;
+    --ok:#6fd08c; --ok-soft:#173523; --info:#8ab4f8; --info-soft:#1a2a40; --chat:#0b141a; --bubble-in:#202c33; --bubble-out:#005c4b; --shadow:none;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 16px}
+header .wrap{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+h1{font-size:18px;margin:0}
+.sub{color:var(--muted);font-size:13px}
+nav{max-width:1180px;margin:0 auto;padding:10px 16px 0;display:flex;gap:6px;overflow-x:auto}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;border-radius:999px;cursor:pointer;white-space:nowrap;font:inherit;font-size:14px}
+nav button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+main{max-width:1180px;margin:0 auto;padding:14px 16px 40px}
+section{display:none} section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow);margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.kpi .v{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-ok{background:var(--ok-soft);color:var(--ok)} .p-bad{background:var(--bad-soft);color:var(--bad)}
+.p-warn{background:var(--warn-soft);color:var(--warn)} .p-info{background:var(--info-soft);color:var(--info)}
+.p-mut{background:var(--line);color:var(--muted)}
+button.b{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+button.b.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+button.b.bad{color:var(--bad)}
+button.b:disabled{opacity:.5;cursor:default}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+input,select{display:block;width:100%;margin-top:3px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.note{font-size:13px;color:var(--muted)}
+.wa{display:grid;grid-template-columns:300px 1fr;gap:14px}
+@media (max-width:820px){.wa{grid-template-columns:1fr}}
+.scen button{display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;font:inherit;font-size:14px}
+.scen button small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.scen button:disabled{opacity:.6}
+.phone{background:var(--chat);border-radius:14px;border:1px solid var(--line);height:620px;display:flex;flex-direction:column;overflow:hidden}
+.phone .top{background:var(--brand);color:#fff;padding:10px 12px;font-weight:600;font-size:14px}
+.phone .top span{display:block;font-weight:400;font-size:12px;opacity:.85}
+.msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:86%;padding:7px 10px;border-radius:10px;font-size:14px;box-shadow:var(--shadow);white-space:pre-wrap;word-wrap:break-word}
+.m.in{background:var(--bubble-in);align-self:flex-start}
+.m.out{background:var(--bubble-out);align-self:flex-end}
+.m.sys{align-self:center;background:var(--card);border:1px dashed var(--line);color:var(--muted);font-size:12.5px;max-width:95%;white-space:normal}
+.m .t{display:block;font-size:11px;color:var(--muted);text-align:right;margin-top:2px}
+.aud{display:flex;align-items:center;gap:8px}
+.aud .bar{flex:1;height:22px;background:repeating-linear-gradient(90deg,var(--muted) 0 2px,transparent 2px 5px);opacity:.5;border-radius:3px;min-width:120px}
+.tr{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);margin-top:6px;padding-top:4px;font-style:italic}
+.checks{font-size:13px;margin:0;padding:0;list-style:none}
+.checks li{padding:2px 0}
+.checks .y{color:var(--ok)} .checks .x{color:var(--bad)} .checks .w{color:var(--warn)}
+.typing{font-size:12.5px;color:var(--muted);padding:0 12px 8px;min-height:20px}
+.bars .row{display:grid;grid-template-columns:110px 1fr 110px;gap:8px;align-items:center;font-size:13px;margin-bottom:6px}
+.bars .track{background:var(--line);border-radius:4px;height:14px;overflow:hidden}
+.bars .fill{height:100%;background:var(--brand)}
+.bars .fill.w{background:var(--warn)} .bars .fill.b{background:var(--bad)}
+.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.right{margin-left:auto}
+.banner{background:var(--info-soft);color:var(--info);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:14px}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+details summary{cursor:pointer;color:var(--brand);font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1>Gestão de Empréstimos <span class="sub">· demonstração</span></h1>
+  <div class="sub">Dados fictícios. A "IA" aqui é simulada com respostas prontas; no sistema real, o texto, o áudio e as imagens são lidos pela IA.</div></div>
+  <div class="sub" id="today"></div>
+</div></header>
+<nav id="nav"></nav>
+<main>
+
+<section id="s-painel">
+  <div class="banner">Comece pela aba <b>WhatsApp IA</b>: rode os cenários na ordem e volte aqui para ver a carteira mudar. Tudo que a IA faz aparece na <b>Auditoria</b>.</div>
+  <div class="grid kpis" id="kpis"></div>
+  <div class="card"><h2>Pendências para você decidir</h2><div id="queue"></div></div>
+  <div class="card"><h2>Vencendo nos próximos 7 dias</h2><div class="tw" id="next7"></div></div>
+</section>
+
+<section id="s-clientes">
+  <div class="card"><h2>Clientes</h2><div class="tw" id="clientsT"></div>
+  <p class="note">Cadastros feitos pela IA entram como "aguardando aprovação". A IA nunca libera dinheiro: só você aprova o crédito.</p></div>
+</section>
+
+<section id="s-contratos">
+  <div class="card"><h2>Novo contrato</h2>
+    <div class="grid form">
+      <label>Cliente<select id="fC"></select></label>
+      <label>Valor emprestado (R$)<input id="fP" type="number" value="2000" min="50" step="50"></label>
+      <label>Juros ao mês (%)<input id="fI" type="number" value="8" min="0" step="0.5"></label>
+      <label>Parcelas<input id="fN" type="number" value="6" min="1" max="36"></label>
+      <label>1º vencimento<input id="fD" type="date"></label>
+    </div>
+    <div class="flex"><button class="b" id="fSim">Simular</button><button class="b pri" id="fSave">Criar contrato</button><span class="note" id="fOut"></span></div>
+    <div class="tw" id="fTable"></div>
+  </div>
+  <div class="card"><h2>Contratos e parcelas</h2><div id="contractsT"></div></div>
+</section>
+
+<section id="s-cobrancas">
+  <div class="card"><h2>Régua de cobrança</h2>
+    <p class="note">Cada etapa envia uma mensagem aprovada no WhatsApp com o valor atualizado e o Pix copia-e-cola da parcela. Clientes com promessa de pagamento ficam pausados até a data prometida.</p>
+    <div class="tw"><table><thead><tr><th>Quando</th><th>Mensagem</th><th>Ativa</th></tr></thead><tbody id="rulesT"></tbody></table></div>
+    <div class="flex" style="margin-top:10px"><button class="b pri" id="runRule">Rodar a régua de hoje</button><span class="note" id="ruleOut"></span></div>
+  </div>
+  <div class="card"><h2>Envios de hoje</h2><div class="tw" id="sentT"></div></div>
+</section>
+
+<section id="s-wa">
+  <div class="wa">
+    <div class="scen" id="scen"></div>
+    <div><div class="phone"><div class="top" id="waTop">WhatsApp da empresa<span>escolha um cenário</span></div><div class="msgs" id="msgs"></div><div class="typing" id="typing"></div></div></div>
+  </div>
+</section>
+
+<section id="s-relatorios">
+  <div class="grid kpis" id="rk"></div>
+  <div class="card"><h2>Atraso por faixa (saldo vencido)</h2><div class="bars" id="aging"></div></div>
+  <div class="card"><h2>Recebido por mês</h2><div class="bars" id="byMonth"></div></div>
+  <div class="card"><div class="flex"><h2 style="margin:0">Parcelas em atraso</h2><button class="b right" id="csv">Exportar CSV</button></div><div class="tw" id="lateT" style="margin-top:8px"></div></div>
+</section>
+
+<section id="s-custos">
+  <div class="card"><h2>Custo mensal estimado (hospedagem, WhatsApp e IA)</h2>
+    <div class="grid form">
+      <label>Clientes ativos<input id="cA" type="number" value="300" min="10" step="10"></label>
+      <label>Mensagens de cobrança por cliente/mês<input id="cM" type="number" value="3" min="0"></label>
+      <label>Conversas com a IA por cliente/mês<input id="cV" type="number" value="2" min="0"></label>
+      <label>Comprovantes/fotos por cliente/mês<input id="cF" type="number" value="1" min="0"></label>
+      <label>Áudios por cliente/mês (min)<input id="cU" type="number" value="1" min="0"></label>
+    </div>
+    <div class="tw" id="costT"></div>
+    <p class="note">Estimativa em dólar. Preços conferidos em 29/11/2026: mensagem de cobrança (modelo "utilidade") no Brasil perto de USD 0,008 pela API oficial da Meta, e a Meta anunciou cobrança em reais ainda em 2026; transcrição de áudio cerca de USD 0,003/min; leitura de texto e imagem por um modelo de IA leve. Uma API não oficial cobra mensalidade fixa por número (a partir de cerca de R$ 97), mas o número pode ser bloqueado.</p>
+  </div>
+</section>
+
+<section id="s-auditoria">
+  <div class="card"><h2>Auditoria</h2><p class="note">Cada baixa, cadastro, mensagem e decisão fica registrada com quem fez (IA, régua ou operador) e por quê.</p><div class="tw" id="auditT"></div></div>
+</section>
+
+</main>
+<script>
+(function(){
+"use strict";
+const TODAY = new Date(2026,10,29); // 29/11/2026
+const KEY_PIX = "pix@empresa-demo.com.br";
+const CFG = {multa:0.02, moraDia:0.00033};
+const brl = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const usd = v => "USD " + v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtD = d => d.toLocaleDateString("pt-BR");
+const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const addM = (d,m) => { const x=new Date(d); const day=x.getDate(); x.setDate(1); x.setMonth(x.getMonth()+m); const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate(); x.setDate(Math.min(day,last)); return x; };
+const days = (a,b) => Math.round((b-a)/86400000);
+const r2 = v => Math.round(v*100)/100;
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $ = id => document.getElementById(id);
+const now = () => { const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
+
+// ---------- state ----------
+const S = {clients:[], contracts:[], bank:[], usedE2E:new Set(), queue:[], audit:[], sent:[], promises:{}, seq:{c:1,k:1001,q:1}};
+function log(who, what){ S.audit.unshift({t:new Date(), who, what}); }
+
+function pmt(P,i,n){ return i===0 ? P/n : P*i/(1-Math.pow(1+i,-n)); }
+function schedule(P,i,n,first){
+  const v = r2(pmt(P,i,n)); const out=[];
+  for(let k=0;k<n;k++) out.push({n:k+1, due:addM(first,k), value:v, paid:0, pays:[], status:"aberta"});
+  return out;
+}
+function due(inst, at=TODAY){
+  const rest = r2(inst.value - inst.paid);
+  if(rest<=0) return {rest:0,multa:0,mora:0,total:0,late:0};
+  const late = Math.max(0, days(inst.due, at));
+  const multa = late>0 ? r2(rest*CFG.multa) : 0;
+  const mora = late>0 ? r2(rest*CFG.moraDia*late) : 0;
+  return {rest, multa, mora, total:r2(rest+multa+mora), late};
+}
+function stOf(inst){
+  if(inst.review) return ["em revisão","p-warn"];
+  if(inst.provisional) return ["baixa provisória","p-info"];
+  if(inst.paid>=inst.value-0.005) return ["paga","p-ok"];
+  const d=due(inst);
+  if(d.late>0) return [(inst.paid>0?"parcial · ":"")+"vencida "+d.late+"d","p-bad"];
+  return [inst.paid>0?"parcial":"aberta","p-mut"];
+}
+
+// seed
+function addClient(name,phone,cpf,status){ const c={id:"CL-"+String(S.seq.c++).padStart(3,"0"), name, phone, cpf, status, since:TODAY}; S.clients.push(c); return c; }
+function addContract(cl,P,i,n,first,paidUntil){
+  const k={id:"C-"+(S.seq.k++), clientId:cl.id, P, i, n, created:addM(first,-1), inst:schedule(P,i,n,first)};
+  k.inst.forEach(x=>{ if(x.n<=paidUntil){ x.paid=x.value; x.pays.push({v:x.value, at:x.due, how:"Pix (confirmado no extrato)", by:"histórico"}); }});
+  S.contracts.push(k); return k;
+}
+(function seed(){
+  const a=addClient("Mariana Souza","(11) 9 8812-0431","***.482.117-**","ativo");
+  const b=addClient("José Carlos Lima","(21) 9 9744-2210","***.903.551-**","ativo");
+  const c=addClient("Ana Beatriz Rocha","(31) 9 8650-7713","***.215.880-**","ativo");
+  const d=addClient("Paulo Henrique Dias","(41) 9 9133-0098","***.660.342-**","ativo");
+  const e=addClient("Fernanda Alves","(51) 9 8421-5560","***.118.904-**","ativo");
+  const f=addClient("Ricardo Nunes","(61) 9 9902-3374","***.774.029-**","ativo");
+  addContract(a,1500,0.08,6,new Date(2026,8,25),2);   // parcela 3 venceu 25/11 (4 dias)
+  addContract(b,3000,0.07,10,new Date(2026,6,10),3);  // parcelas 4 e 5 vencidas
+  addContract(c,800,0.09,4,new Date(2026,9,2),1);     // 2 venceu 02/11 (27 dias)
+  addContract(d,5000,0.06,12,new Date(2026,3,5),7);   // 8 venceu 05/12? (aberta) -> ok
+  addContract(e,1200,0.08,6,new Date(2026,10,1),1);   // próxima 01/12
+  addContract(f,2500,0.075,8,new Date(2026,4,15),4);  // 5,6 vencidas (jul/ago...) longas
+})();
+S.contracts.forEach(k=>k.inst.forEach(x=>{ if(x.paid>0) S.usedE2E.add("E"+k.id+"-"+x.n); }));
+log("sistema","Carteira de demonstração carregada ("+S.contracts.length+" contratos).");
+
+const C = id => S.clients.find(c=>c.id===id);
+const K = id => S.contracts.find(k=>k.id===id);
+
+// ---------- nav ----------
+const TABS=[["painel","Painel"],["wa","WhatsApp IA"],["clientes","Clientes"],["contratos","Contratos"],["cobrancas","Cobranças"],["relatorios","Relatórios"],["custos","Custos mensais"],["auditoria","Auditoria"]];
+function show(t){ TABS.forEach(([k])=>{ $("s-"+k).classList.toggle("on",k===t); }); [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t)); render(); try{localStorage.setItem("emp-tab",t)}catch(e){} }
+TABS.forEach(([k,l])=>{ const b=document.createElement("button"); b.textContent=l; b.dataset.t=k; b.onclick=()=>show(k); $("nav").appendChild(b); });
+$("today").textContent="Hoje na demo: "+fmtD(TODAY);
+
+// ---------- renders ----------
+function allInst(){ const out=[]; S.contracts.forEach(k=>k.inst.forEach(x=>out.push({k,x}))); return out; }
+function totals(){
+  let open=0, late=0, lateCount=0, recvMonth=0, lent=0;
+  allInst().forEach(({k,x})=>{
+    const d=due(x); open+=d.rest;
+    if(d.late>0){ late+=d.rest; lateCount++; }
+    x.pays.forEach(p=>{ if(p.at.getMonth()===TODAY.getMonth() && p.at.getFullYear()===TODAY.getFullYear() && p.by!=="histórico") recvMonth+=p.v; });
+  });
+  S.contracts.forEach(k=>lent+=k.P);
+  return {open,late,lateCount,recvMonth,lent};
+}
+function kpi(v,l){ return '<div class="card kpi"><div class="v">'+v+'</div><div class="l">'+l+'</div></div>'; }
+function renderPainel(){
+  const t=totals();
+  $("kpis").innerHTML = kpi(brl(t.open),"saldo a receber") + kpi(brl(t.late),"vencido ("+t.lateCount+" parcelas)") + kpi((t.open?Math.round(t.late/t.open*100):0)+"%","do saldo está vencido") + kpi(brl(t.recvMonth),"recebido hoje na demo") + kpi(S.queue.filter(q=>!q.done).length,"pendências para decidir");
+  const q=S.queue.filter(q=>!q.done);
+  $("queue").innerHTML = q.length ? q.map(it=>'<div class="card" style="margin-bottom:8px"><div class="flex"><span class="pill p-warn">'+esc(it.kind)+'</span><b>'+esc(it.title)+'</b></div><div class="note" style="margin:6px 0">'+esc(it.why)+'</div><div class="flex">'+it.actions.map((a,i)=>'<button class="b'+(i===0?' pri':'')+'" data-q="'+it.id+'" data-a="'+i+'">'+esc(a.label)+'</button>').join("")+'</div></div>').join("") : '<div class="empty">Nada pendente. Comprovantes com dúvida e cadastros novos aparecem aqui.</div>';
+  $("queue").querySelectorAll("button[data-q]").forEach(b=>b.onclick=()=>{ const it=S.queue.find(x=>x.id==b.dataset.q); it.actions[+b.dataset.a].run(); it.done=true; render(); });
+  const rows=allInst().filter(({x})=>{ const dd=days(TODAY,x.due); return dd>=0 && dd<=7 && due(x).rest>0; }).sort((a,b)=>a.x.due-b.x.due);
+  $("next7").innerHTML = rows.length ? '<table><thead><tr><th>Vence</th><th>Cliente</th><th>Contrato</th><th class="n">Valor</th></tr></thead><tbody>'+rows.map(({k,x})=>'<tr><td>'+fmtD(x.due)+'</td><td>'+esc(C(k.clientId).name)+'</td><td>'+k.id+' · '+x.n+'/'+k.n+'</td><td class="n">'+brl(due(x).rest)+'</td></tr>').join("")+'</tbody></table>' : '<div class="empty">Nenhuma parcela.</div>';
+}
+function renderClientes(){
+  $("clientsT").innerHTML='<table><thead><tr><th>Código</th><th>Nome</th><th>WhatsApp</th><th>CPF</th><th>Contratos</th><th class="n">Saldo</th><th>Situação</th></tr></thead><tbody>'+S.clients.map(c=>{
+    const ks=S.contracts.filter(k=>k.clientId===c.id); let s=0, late=false; ks.forEach(k=>k.inst.forEach(x=>{const d=due(x); s+=d.rest; if(d.late>0) late=true;}));
+    const st = c.status==="pendente" ? '<span class="pill p-warn">aguardando aprovação</span>' : late ? '<span class="pill p-bad">em atraso</span>' : '<span class="pill p-ok">em dia</span>';
+    return '<tr><td>'+c.id+'</td><td>'+esc(c.name)+(c.note?'<div class="note">'+esc(c.note)+'</div>':'')+'</td><td>'+esc(c.phone)+'</td><td>'+esc(c.cpf)+'</td><td>'+(ks.map(k=>k.id).join(", ")||"–")+'</td><td class="n">'+brl(s)+'</td><td>'+st+'</td></tr>';
+  }).join("")+'</tbody></table>';
+  const sel=$("fC"); const cur=sel.value; sel.innerHTML=S.clients.filter(c=>c.status!=="pendente").map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join(""); if(cur) sel.value=cur;
+}
+function instRow(k,x){
+  const d=due(x); const [s,cls]=stOf(x);
+  const can = d.rest>0 && !x.review;
+  return '<tr><td>'+x.n+'/'+k.n+'</td><td>'+fmtD(x.due)+'</td><td class="n">'+brl(x.value)+'</td><td class="n">'+brl(x.paid)+'</td><td class="n">'+(d.late?brl(d.multa+d.mora):"–")+'</td><td class="n">'+brl(d.total)+'</td><td><span class="pill '+cls+'">'+s+'</span>'+(x.pays.length?'<details><summary>'+x.pays.length+' pagamento(s)</summary>'+x.pays.map(p=>'<div class="note">'+fmtD(p.at)+' · '+brl(p.v)+' · '+esc(p.how)+' · '+esc(p.by)+'</div>').join("")+'</details>':'')+'</td><td>'+(can?'<button class="b" data-pay="'+k.id+'|'+x.n+'">Baixa manual</button>':'')+'</td></tr>';
+}
+function renderContratos(){
+  $("contractsT").innerHTML=S.contracts.map(k=>'<div class="card" style="margin-bottom:10px"><div class="flex"><b>'+k.id+' · '+esc(C(k.clientId).name)+'</b><span class="note">'+brl(k.P)+' em '+k.n+'x de '+brl(k.inst[0].value)+' · '+(k.i*100).toLocaleString("pt-BR")+'% a.m.</span></div><div class="tw"><table><thead><tr><th>Parc.</th><th>Vencimento</th><th class="n">Valor</th><th class="n">Pago</th><th class="n">Multa+juros</th><th class="n">A pagar hoje</th><th>Situação</th><th></th></tr></thead><tbody>'+k.inst.map(x=>instRow(k,x)).join("")+'</tbody></table></div></div>').join("");
+  $("contractsT").querySelectorAll("button[data-pay]").forEach(b=>b.onclick=()=>{
+    const [kid,n]=b.dataset.pay.split("|"); const k=K(kid), x=k.inst[+n-1]; const d=due(x);
+    const v=prompt("Valor recebido (R$). Atualizado hoje: "+d.total.toFixed(2).replace(".",","), d.total.toFixed(2).replace(".",","));
+    if(v===null) return; const val=parseFloat(String(v).replace(/\./g,"").replace(",",".")); if(!(val>0)) return;
+    applyPay(k,x,val,"Baixa manual (dinheiro/transferência)","operador"); render();
+  });
+}
+function applyPay(k,x,val,how,by){
+  const d=due(x); const charges=r2(d.multa+d.mora); const toPrincipal = r2(Math.max(0,val-charges));
+  x.paid = r2(Math.min(x.value, x.paid + toPrincipal));
+  x.pays.push({v:val, at:TODAY, how, by}); x.provisional=false; x.review=false;
+  log(by, "Baixa de "+brl(val)+" na parcela "+x.n+"/"+k.n+" do "+k.id+" ("+C(k.clientId).name+") · "+how+(charges?" · "+brl(Math.min(val,charges))+" de multa e juros":""));
+}
+function simForm(){
+  const P=+$("fP").value, i=+$("fI").value/100, n=Math.max(1,Math.min(36,+$("fN").value)); const f=$("fD").value?new Date($("fD").value+"T12:00"):addM(TODAY,1);
+  const sch=schedule(P,i,n,f); const tot=r2(sch.reduce((s,x)=>s+x.value,0));
+  $("fOut").textContent=n+"x de "+brl(sch[0].value)+" · total "+brl(tot)+" · juros "+brl(r2(tot-P));
+  $("fTable").innerHTML='<table><thead><tr><th>Parc.</th><th>Vencimento</th><th class="n">Valor</th></tr></thead><tbody>'+sch.map(x=>'<tr><td>'+x.n+'</td><td>'+fmtD(x.due)+'</td><td class="n">'+brl(x.value)+'</td></tr>').join("")+'</tbody></table>';
+  return {P,i,n,f};
+}
+$("fD").value=iso(addM(TODAY,1));
+$("fSim").onclick=simForm;
+$("fSave").onclick=()=>{ const {P,i,n,f}=simForm(); const cl=C($("fC").value); if(!cl) return; const k={id:"C-"+(S.seq.k++), clientId:cl.id, P,i,n, created:TODAY, inst:schedule(P,i,n,f)}; S.contracts.push(k); log("operador","Contrato "+k.id+" criado para "+cl.name+": "+brl(P)+" em "+n+"x."); $("fOut").textContent="Contrato "+k.id+" criado."; render(); };
+
+// cobranças
+const RULES=[{off:-3,txt:"Lembrete amigável: parcela vence em 3 dias",on:true},{off:0,txt:"Vence hoje: valor + Pix copia-e-cola",on:true},{off:1,txt:"Venceu ontem: valor atualizado com multa e juros",on:true},{off:5,txt:"5 dias de atraso: pede retorno ou promessa de data",on:true},{off:15,txt:"15 dias: aviso para você ligar ou negociar",on:true}];
+function renderCob(){
+  $("rulesT").innerHTML=RULES.map((r,i)=>'<tr><td>'+(r.off<0?"D"+r.off:r.off===0?"No dia":"D+"+r.off)+'</td><td>'+esc(r.txt)+'</td><td><input type="checkbox" data-r="'+i+'" '+(r.on?"checked":"")+' style="width:auto;display:inline"></td></tr>').join("");
+  $("rulesT").querySelectorAll("input").forEach(c=>c.onchange=()=>{RULES[+c.dataset.r].on=c.checked;});
+  $("sentT").innerHTML=S.sent.length?'<table><thead><tr><th>Cliente</th><th>Parcela</th><th>Etapa</th><th class="n">Valor</th><th>Resultado</th></tr></thead><tbody>'+S.sent.map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+s.ref+'</td><td>'+s.stage+'</td><td class="n">'+brl(s.v)+'</td><td>'+s.res+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">Nenhum envio ainda.</div>';
+}
+$("runRule").onclick=()=>{
+  if(S.ruleRan){ $("ruleOut").textContent="A régua de hoje já rodou: ninguém recebe a mesma cobrança duas vezes no dia."; return; }
+  S.ruleRan=true; let n=0, paused=0;
+  allInst().forEach(({k,x})=>{
+    const d=due(x); if(d.rest<=0 || x.review) return;
+    const off=days(x.due,TODAY); const cl=C(k.clientId);
+    let stage=null; RULES.forEach(r=>{ if(r.on && ((r.off<=0 && off===r.off) || (r.off>0 && off>=r.off))) stage=r; });
+    if(!stage) return;
+    const pr=S.promises[k.id];
+    if(pr && pr>TODAY){ S.sent.push({name:cl.name, ref:k.id+" "+x.n+"/"+k.n, stage:(stage.off<0?"D"+stage.off:"D+"+stage.off), v:d.total, res:'<span class="pill p-info">pausada: prometeu para '+fmtD(pr)+'</span>'}); paused++; return; }
+    const res = stage.off>=15 ? '<span class="pill p-warn">aviso para você</span>' : '<span class="pill p-ok">enviada</span>';
+    S.sent.push({name:cl.name, ref:k.id+" "+x.n+"/"+k.n, stage:(stage.off<0?"D"+stage.off:stage.off===0?"D0":"D+"+off), v:d.total, res}); n++;
+    log("régua","Cobrança "+(stage.off<0?"D"+stage.off:"D+"+off)+" para "+cl.name+" · "+k.id+" parcela "+x.n+" · "+brl(d.total));
+  });
+  $("ruleOut").textContent=n+" mensagens enviadas, "+paused+" pausadas por promessa de pagamento. Custo estimado: "+usd(n*0.008)+".";
+  render();
+};
+
+// relatórios
+function renderRel(){
+  const t=totals();
+  const buckets=[["1–15 dias",1,15,""],["16–30 dias",16,30,"w"],["31–60 dias",31,60,"b"],["mais de 60",61,99999,"b"]];
+  const vals=buckets.map(b=>{ let s=0,c=0; allInst().forEach(({x})=>{const d=due(x); if(d.late>=b[1]&&d.late<=b[2]){s+=d.rest;c++;}}); return {s,c}; });
+  const mx=Math.max(1,...vals.map(v=>v.s));
+  $("rk").innerHTML=kpi(brl(t.lent),"emprestado (contratos ativos)")+kpi(brl(t.open),"saldo a receber")+kpi(brl(t.late),"vencido")+kpi(t.lateCount,"parcelas vencidas");
+  $("aging").innerHTML=buckets.map((b,i)=>'<div class="row"><span>'+b[0]+'</span><div class="track"><div class="fill '+b[3]+'" style="width:'+(vals[i].s/mx*100)+'%"></div></div><span class="n">'+brl(vals[i].s)+' · '+vals[i].c+'</span></div>').join("");
+  const m={}; allInst().forEach(({x})=>x.pays.forEach(p=>{ const key=p.at.getFullYear()+"-"+String(p.at.getMonth()+1).padStart(2,"0"); m[key]=(m[key]||0)+p.v; }));
+  const keys=Object.keys(m).sort().slice(-6); const mm=Math.max(1,...keys.map(k=>m[k]));
+  $("byMonth").innerHTML=keys.map(k=>'<div class="row"><span>'+k.slice(5)+"/"+k.slice(0,4)+'</span><div class="track"><div class="fill" style="width:'+(m[k]/mm*100)+'%"></div></div><span class="n">'+brl(m[k])+'</span></div>').join("");
+  const late=allInst().filter(({x})=>due(x).late>0).sort((a,b)=>due(b.x).late-due(a.x).late);
+  $("lateT").innerHTML=late.length?'<table><thead><tr><th>Cliente</th><th>Contrato</th><th>Vencimento</th><th class="n">Dias</th><th class="n">Atualizado</th></tr></thead><tbody>'+late.map(({k,x})=>{const d=due(x);return '<tr><td>'+esc(C(k.clientId).name)+'</td><td>'+k.id+' · '+x.n+'/'+k.n+'</td><td>'+fmtD(x.due)+'</td><td class="n">'+d.late+'</td><td class="n">'+brl(d.total)+'</td></tr>';}).join("")+'</tbody></table>':'<div class="empty">Nenhuma parcela em atraso.</div>';
+}
+$("csv").onclick=()=>{
+  const rows=[["cliente","contrato","parcela","vencimento","dias_atraso","saldo","multa","juros","total"]];
+  allInst().filter(({x})=>due(x).late>0).forEach(({k,x})=>{const d=due(x); rows.push([C(k.clientId).name,k.id,x.n,fmtD(x.due),d.late,d.rest.toFixed(2),d.multa.toFixed(2),d.mora.toFixed(2),d.total.toFixed(2)]);});
+  const blob=new Blob(["﻿"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\n")],{type:"text/csv"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="parcelas-em-atraso.csv"; a.click();
+};
+
+// custos
+function renderCustos(){
+  const A=+$("cA").value||0, M=+$("cM").value||0, V=+$("cV").value||0, F=+$("cF").value||0, U=+$("cU").value||0;
+  const host = A<=500?15:A<=2000?30:60;
+  const wa = A*M*0.008;
+  // IA: conversa ~6 mil tokens de entrada + 600 de saída num modelo leve (USD 0,10 / 0,50 por milhão);
+  // comprovante/documento lido por modelo mais forte (~3 mil tokens entrada + 400 saída a USD 2 / 10 por milhão)
+  const iaText = A*V*(6000*0.10+600*0.50)/1e6;
+  const iaImg = A*F*(3000*2+400*10)/1e6;
+  const aud = A*U*0.003;
+  const tot = host+wa+iaText+iaImg+aud;
+  const r=(a,b,c)=>'<tr><td>'+a+'</td><td>'+c+'</td><td class="n">'+usd(b)+'</td></tr>';
+  $("costT").innerHTML='<table><thead><tr><th>Item</th><th>Como calculei</th><th class="n">Por mês</th></tr></thead><tbody>'+
+    r("Servidor + banco de dados + backups",host,"servidor dedicado em seu nome")+
+    r("WhatsApp oficial (cobranças)",wa,(A*M)+" mensagens × ~USD 0,008; respostas dentro da conversa aberta pelo cliente: verificar faixa grátis")+
+    r("IA: conversas de texto",iaText,(A*V)+" conversas num modelo leve")+
+    r("IA: leitura de comprovantes e documentos",iaImg,(A*F)+" imagens num modelo mais preciso")+
+    r("IA: transcrição de áudios",aud,(A*U)+" minutos × ~USD 0,003")+
+    '<tr><td><b>Total estimado</b></td><td></td><td class="n"><b>'+usd(tot)+'</b></td></tr></tbody></table>';
+}
+["cA","cM","cV","cF","cU"].forEach(id=>$(id).oninput=renderCustos);
+
+function renderAudit(){ $("auditT").innerHTML='<table><thead><tr><th>Hora</th><th>Quem</th><th>O quê</th></tr></thead><tbody>'+S.audit.map(a=>'<tr><td>'+String(a.t.getHours()).padStart(2,"0")+":"+String(a.t.getMinutes()).padStart(2,"0")+":"+String(a.t.getSeconds()).padStart(2,"0")+'</td><td><span class="pill '+(a.who==="IA"?"p-info":a.who==="operador"?"p-ok":"p-mut")+'">'+esc(a.who)+'</span></td><td>'+esc(a.what)+'</td></tr>').join("")+'</tbody></table>'; }
+
+function render(){ renderPainel(); renderClientes(); renderContratos(); renderCob(); renderRel(); renderCustos(); renderAudit(); }
+
+// ---------- WhatsApp simulator ----------
+const msgs=$("msgs");
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+function bubble(dir, html){ const d=document.createElement("div"); d.className="m "+dir; d.innerHTML=html+(dir==="sys"?"":'<span class="t">'+now()+'</span>'); msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight; return d; }
+async function ia(text, ms=900){ $("typing").textContent="IA digitando…"; await wait(ms); $("typing").textContent=""; bubble("out", esc(text)); }
+function sys(html){ bubble("sys", html); }
+function audio(sec, transcript){ bubble("in", '<div class="aud">▶<div class="bar"></div><span>0:'+String(sec).padStart(2,"0")+'</span></div><div class="tr" data-tr="'+esc(transcript)+'">transcrevendo…</div>'); }
+async function revealTranscript(){ await wait(900); const el=[...msgs.querySelectorAll(".tr")].pop(); if(el){ el.textContent="Transcrição: “"+el.dataset.tr+"”"; } }
+function checksHTML(list){ return '<ul class="checks">'+list.map(([ok,t])=>'<li class="'+(ok===true?"y":ok===false?"x":"w")+'">'+(ok===true?"✓ ":ok===false?"✗ ":"! ")+esc(t)+'</li>').join("")+'</ul>'; }
+
+function receiptSVG(r){
+  const w=230,h=300;
+  return '<svg viewBox="0 0 '+w+' '+h+'" width="200" role="img" aria-label="Comprovante Pix fictício" style="display:block;border-radius:8px;background:#fff">'+
+  '<rect width="'+w+'" height="54" fill="#3b4a5a"/><text x="14" y="24" fill="#fff" font-size="13" font-family="sans-serif" font-weight="700">Banco Exemplo</text><text x="14" y="42" fill="#cfd8e0" font-size="10" font-family="sans-serif">Comprovante de transferência Pix</text>'+
+  '<text x="14" y="82" fill="#555" font-size="10" font-family="sans-serif">Valor</text><text x="14" y="102" fill="#111" font-size="20" font-family="sans-serif" font-weight="700">'+brl(r.valor)+'</text>'+
+  [["Data",r.data],["Pagador",r.pagador],["Recebedor",r.recebedorNome],["Chave Pix",r.chave],["ID da transação",r.e2e]].map((p,i)=>'<text x="14" y="'+(132+i*32)+'" fill="#777" font-size="9" font-family="sans-serif">'+p[0]+'</text><text x="14" y="'+(146+i*32)+'" fill="#111" font-size="10.5" font-family="monospace">'+esc(p[1])+'</text>').join("")+
+  (r.edited?'<rect x="120" y="86" width="96" height="22" fill="#fff" opacity=".0"/><text x="14" y="294" fill="#c33" font-size="8" font-family="sans-serif">(imagem editada no cenário de teste)</text>':'')+
+  '</svg>';
+}
+function docSVG(){
+  return '<svg viewBox="0 0 260 160" width="220" role="img" aria-label="Documento fictício" style="display:block;border-radius:8px;background:#e9f1ea">'+
+  '<rect x="0" y="0" width="260" height="30" fill="#4d7a5b"/><text x="10" y="20" fill="#fff" font-size="11" font-family="sans-serif" font-weight="700">DOCUMENTO DE IDENTIDADE · FICTÍCIO</text>'+
+  '<rect x="10" y="42" width="60" height="78" fill="#c8d3cb"/><circle cx="40" cy="70" r="14" fill="#9fb0a4"/><rect x="22" y="88" width="36" height="22" rx="10" fill="#9fb0a4"/>'+
+  '<text x="82" y="52" fill="#555" font-size="8" font-family="sans-serif">NOME</text><text x="82" y="64" fill="#111" font-size="11" font-family="sans-serif">LUCAS PEREIRA MOTA</text>'+
+  '<text x="82" y="82" fill="#555" font-size="8" font-family="sans-serif">CPF</text><text x="82" y="94" fill="#111" font-size="11" font-family="monospace">000.381.226-00</text>'+
+  '<text x="82" y="112" fill="#555" font-size="8" font-family="sans-serif">NASCIMENTO</text><text x="82" y="124" fill="#111" font-size="11" font-family="monospace">14/03/1991</text>'+
+  '<text x="10" y="148" fill="#555" font-size="8" font-family="sans-serif">Documento inventado para a demonstração</text></svg>';
+}
+function pixCode(k,x,v){ return "00020126...BR.GOV.BCB.PIX..."+k.id.replace("-","")+"P"+x.n+"...5303986540"+v.toFixed(2)+"...6304"+((k.id.length*97+x.n*13)%9000+1000); }
+
+function verify(r,k,x){
+  const d=due(x); const out=[]; let decision="ok";
+  const keyOk = r.chave===KEY_PIX; out.push([keyOk, keyOk?"Recebedor é a chave Pix da empresa":"Recebedor NÃO é a chave da empresa ("+r.chave+")"]); if(!keyOk) decision="review";
+  const fresh = !S.usedE2E.has(r.e2e); out.push([fresh, fresh?"ID da transação nunca usado antes":"Este ID já deu baixa em outra parcela: comprovante repetido"]); if(!fresh) decision="dup";
+  const diff=r2(r.valor-d.total);
+  if(Math.abs(diff)<0.01) out.push([true,"Valor bate com a parcela "+x.n+"/"+k.n+" atualizada ("+brl(d.total)+")"]);
+  else { out.push(["w","Valor "+brl(r.valor)+" ≠ devido hoje "+brl(d.total)+" (diferença "+brl(diff)+")"]); if(decision==="ok") decision="partial"; }
+  const inBank = S.bank.find(b=>b.e2e===r.e2e && Math.abs(b.valor-r.valor)<0.01);
+  out.push([inBank?true:"w", inBank?"Pix encontrado no extrato da conta":"Pix ainda não apareceu no extrato da conta"]);
+  if(decision==="ok" && !inBank) decision="provisional";
+  return {checks:out, decision, d};
+}
+
+let busy=false;
+const SCEN=[
+ {t:"1. Cliente novo pede empréstimo por áudio e manda o documento", s:"áudio + foto · cadastro fica aguardando sua aprovação", run:async()=>{
+   top("Lucas (número novo)");
+   bubble("in","Boa tarde, vi o anúncio de vocês");
+   await ia("Boa tarde! Sou a assistente virtual. Posso adiantar seu cadastro por aqui. Pode me dizer seu nome e quanto precisa? Se preferir, manda um áudio.");
+   audio(14,"Meu nome é Lucas Pereira Mota, eu precisava de uns mil e quinhentos reais pra pagar em seis vezes, recebo dia cinco");
+   await revealTranscript();
+   await ia("Obrigada, Lucas. Entendi: R$ 1.500 em 6 parcelas, com vencimento perto do dia 5. Para continuar, me envie uma foto do seu documento com CPF, de frente e sem reflexo.",1100);
+   bubble("in",docSVG());
+   sys("IA lendo o documento…"); await wait(1100);
+   sys(checksHTML([[true,"Nome lido: LUCAS PEREIRA MOTA (igual ao do áudio)"],[true,"CPF lido: 000.381.226-00 · dígitos verificadores válidos"],[true,"Data de nascimento: 14/03/1991 · maior de idade"],["w","Foto guardada em área privada; só a equipe vê"]]));
+   const cl=addClient("Lucas Pereira Mota","(11) 9 7000-1234","***.381.226-**","pendente"); cl.note="Pediu R$ 1.500 em 6x, recebe dia 5 (via áudio)";
+   log("IA","Cadastro criado por WhatsApp para Lucas Pereira Mota (documento e áudio lidos). Aguardando aprovação.");
+   S.queue.push({id:S.seq.q++, kind:"Cadastro novo", title:"Lucas Pereira Mota pediu R$ 1.500 em 6x", why:"Documento lido e conferido pela IA. Simulação: 6x de "+brl(r2(pmt(1500,0.08,6)))+" a 8% a.m., 1º vencimento 05/01/2027.", actions:[
+     {label:"Aprovar e criar contrato", run:()=>{ cl.status="ativo"; const k={id:"C-"+(S.seq.k++),clientId:cl.id,P:1500,i:0.08,n:6,created:TODAY,inst:schedule(1500,0.08,6,new Date(2027,0,5))}; S.contracts.push(k); log("operador","Aprovou o crédito de Lucas Pereira Mota: contrato "+k.id+"."); }},
+     {label:"Recusar", run:()=>{ cl.status="pendente"; cl.note="Recusado pelo operador"; log("operador","Recusou o pedido de Lucas Pereira Mota."); }}]});
+   await ia("Pronto, Lucas! Seu cadastro foi enviado para análise. Simulação: 6x de "+brl(r2(pmt(1500,0.08,6)))+". Assim que for aprovado, eu te aviso por aqui. Nenhum valor é liberado antes da aprovação.");
+   sys("Vá ao <b>Painel</b>: o pedido está em “Pendências para você decidir”.");
+ }},
+ {t:"2. Mariana manda comprovante Pix certo", s:"parcela vencida há 4 dias · baixa automática", run:async()=>{
+   const k=K("C-1001"), x=k.inst[2]; top("Mariana Souza"); if(due(x).rest<=0){ sys("Cenário já executado: a parcela 3 está paga. Recarregue a página para recomeçar."); return; }
+   bubble("in","Oi, quanto fica a parcela atrasada?");
+   const d=due(x);
+   await ia("Oi, Mariana! A parcela 3/6 venceu em "+fmtD(x.due)+". Hoje fica "+brl(d.total)+" ("+brl(d.rest)+" + "+brl(d.multa)+" de multa + "+brl(d.mora)+" de juros de "+d.late+" dias). Pix copia-e-cola:\n"+pixCode(k,x,d.total));
+   const r={valor:d.total, data:fmtD(TODAY)+" 14:32", pagador:"MARIANA SOUZA", recebedorNome:"EMPRESA DEMO LTDA", chave:KEY_PIX, e2e:"E1827460920261129PIXMS0001"};
+   S.bank.push({e2e:r.e2e, valor:r.valor}); // o Pix caiu de verdade na conta
+   bubble("in",receiptSVG(r)); bubble("in","Paguei");
+   sys("IA lendo o comprovante…"); await wait(1200);
+   const v=verify(r,k,x); sys(checksHTML(v.checks));
+   S.lastReceipt=r;
+   if(v.decision==="ok"){ S.usedE2E.add(r.e2e); applyPay(k,x,r.valor,"Pix "+r.e2e+" (comprovante + extrato)","IA");
+     await ia("Recebido, Mariana! Parcela 3/6 quitada. A próxima, de "+brl(k.inst[3].value)+", vence em "+fmtD(k.inst[3].due)+". Obrigada!"); }
+ }},
+ {t:"3. Mariana reenvia o mesmo comprovante", s:"tenta usar o mesmo Pix na parcela seguinte", run:async()=>{
+   const k=K("C-1001"); const x=k.inst.find(i=>due(i).rest>0); top("Mariana Souza");
+   if(!S.lastReceipt){ sys("Rode o cenário 2 antes."); return; }
+   bubble("in",receiptSVG(S.lastReceipt)); bubble("in","Paguei a próxima também");
+   sys("IA lendo o comprovante…"); await wait(1100);
+   const v=verify(S.lastReceipt,k,x); sys(checksHTML(v.checks));
+   log("IA","Comprovante repetido de Mariana Souza bloqueado (ID "+S.lastReceipt.e2e+"). Nenhuma baixa feita.");
+   await ia("Mariana, esse comprovante é do pagamento de hoje, que já quitou a parcela 3. Para a parcela "+x.n+", ainda não encontrei um Pix novo. Se pagou agora, pode me mandar o comprovante desse pagamento?");
+ }},
+ {t:"4. José paga só parte do valor", s:"valor menor que o devido · vai para sua decisão", run:async()=>{
+   const k=K("C-1002"); const x=k.inst.find(i=>due(i).rest>0 && !i.review); top("José Carlos Lima"); if(!x || S.didJ){ sys("Cenário já executado. Recarregue a página para recomeçar."); return; } S.didJ=true;
+   const d=due(x); const val=200;
+   const r={valor:val, data:fmtD(TODAY)+" 09:10", pagador:"JOSE CARLOS LIMA", recebedorNome:"EMPRESA DEMO LTDA", chave:KEY_PIX, e2e:"E0036030520261129PIXJL0002"};
+   S.bank.push({e2e:r.e2e, valor:r.valor});
+   bubble("in",receiptSVG(r)); audio(9,"Mandei duzentos agora, o resto eu pago semana que vem, tá apertado");
+   await revealTranscript();
+   sys("IA lendo o comprovante…"); await wait(1100);
+   const v=verify(r,k,x); sys(checksHTML(v.checks));
+   S.usedE2E.add(r.e2e); x.review=true;
+   log("IA","Pagamento parcial de José Carlos Lima ("+brl(val)+" de "+brl(d.total)+") enviado para decisão do operador.");
+   S.queue.push({id:S.seq.q++, kind:"Pagamento parcial", title:"José pagou "+brl(val)+" de "+brl(d.total)+" (parcela "+x.n+"/"+k.n+")", why:"Pix confirmado no extrato. No áudio ele diz que paga o resto semana que vem.", actions:[
+     {label:"Aceitar como baixa parcial", run:()=>{ x.review=false; applyPay(k,x,val,"Pix "+r.e2e+" (parcial, aprovado)","operador"); S.promises[k.id]=new Date(2026,11,6); log("operador","Aceitou parcial de José e registrou promessa para 06/12/2026."); }},
+     {label:"Recusar e pedir o restante", run:()=>{ x.review=false; log("operador","Pediu a José o valor total antes da baixa."); }}]});
+   await ia("Recebi os "+brl(val)+", José, obrigada. Como é só parte da parcela, passei para a equipe confirmar e já te respondo. O restante hoje seria "+brl(r2(d.total-val))+".");
+ }},
+ {t:"5. Comprovante que não aparece no extrato", s:"imagem editada ou Pix agendado · baixa só provisória", run:async()=>{
+   const k=K("C-1003"); const x=k.inst.find(i=>due(i).rest>0 && !i.provisional); top("Ana Beatriz Rocha"); if(!x || S.didA){ sys("Cenário já executado. Recarregue a página para recomeçar."); return; } S.didA=true;
+   const d=due(x);
+   const r={valor:d.total, data:fmtD(TODAY)+" 11:47", pagador:"ANA BEATRIZ ROCHA", recebedorNome:"EMPRESA DEMO LTDA", chave:KEY_PIX, e2e:"E9040088820261129PIXAB0003", edited:true};
+   bubble("in",receiptSVG(r)); bubble("in","Tá pago");
+   sys("IA lendo o comprovante…"); await wait(1100);
+   const v=verify(r,k,x); sys(checksHTML(v.checks));
+   x.provisional=true;
+   log("IA","Comprovante de Ana Beatriz Rocha sem Pix no extrato: baixa provisória, régua continua ativa até confirmar.");
+   S.queue.push({id:S.seq.q++, kind:"Pix não encontrado", title:"Ana Beatriz: comprovante de "+brl(r.valor)+" sem Pix na conta", why:"A imagem parece certa, mas o dinheiro não entrou. Pode ser Pix agendado, demora do banco ou comprovante editado. A parcela segue como provisória.", actions:[
+     {label:"Simular: o Pix caiu na conta", run:()=>{ S.bank.push({e2e:r.e2e,valor:r.valor}); S.usedE2E.add(r.e2e); x.provisional=false; applyPay(k,x,r.valor,"Pix "+r.e2e+" (confirmado depois no extrato)","sistema"); }},
+     {label:"Marcar como não recebido", run:()=>{ x.provisional=false; log("operador","Comprovante de Ana Beatriz Rocha marcado como não recebido."); }}]});
+   await ia("Obrigada, Ana! Recebi o comprovante e estou aguardando a confirmação do banco, o que costuma ser rápido. Assim que o valor entrar, te mando o recibo por aqui.");
+ }},
+ {t:"6. Ricardo promete pagar na sexta (áudio)", s:"registra a promessa e pausa a cobrança", run:async()=>{
+   const k=K("C-1006"); top("Ricardo Nunes");
+   const x=k.inst.find(i=>due(i).rest>0); const d=due(x);
+   await ia("Olá, Ricardo. A parcela "+x.n+"/"+k.n+" está em aberto desde "+fmtD(x.due)+". Hoje fica "+brl(d.total)+". Consegue pagar hoje ou me diz uma data?");
+   audio(11,"Oi, eu recebo na sexta, aí eu pago tudo na sexta sem falta");
+   await revealTranscript();
+   const fri=new Date(2026,11,4);
+   S.promises[k.id]=fri;
+   log("IA","Promessa de pagamento de Ricardo Nunes para "+fmtD(fri)+" registrada; cobranças pausadas até lá.");
+   sys(checksHTML([[true,"Entendido no áudio: promessa para sexta, "+fmtD(fri)],[true,"Cobranças automáticas pausadas até "+fmtD(fri)],["w","Se não pagar até sexta, a régua volta no sábado e você recebe um aviso"]]));
+   await ia("Combinado, Ricardo! Anotei para sexta, "+fmtD(fri)+". Na sexta de manhã te mando o valor atualizado e o Pix, tá bom?");
+   sys("Rode a régua em <b>Cobranças</b>: o Ricardo aparece como pausado.");
+ }},
+ {t:"7. Pergunta fora do assunto ou pedido de desconto", s:"a IA não inventa: passa para você", run:async()=>{
+   top("José Carlos Lima");
+   bubble("in","Se eu quitar tudo hoje vocês dão desconto?");
+   await ia("Boa pergunta, José! Desconto para quitação quem decide é a equipe. Já passei seu pedido e te respondem por aqui ainda hoje.");
+   log("IA","Pedido de desconto para quitação de José Carlos Lima encaminhado à equipe (a IA não negocia valores).");
+   const k=K("C-1002"); let s=0; k.inst.forEach(i=>s+=due(i).total);
+   S.queue.push({id:S.seq.q++, kind:"Negociação", title:"José quer quitar o contrato "+k.id+" com desconto", why:"Saldo total atualizado hoje: "+brl(r2(s))+". A IA não oferece descontos sozinha.", actions:[{label:"Responder no chat (simulado)",run:()=>log("operador","Respondeu José sobre a quitação.")}]});
+ }}
+];
+function top(name){ $("waTop").innerHTML=esc(name)+"<span>conversa simulada · WhatsApp da empresa</span>"; }
+SCEN.forEach((sc,i)=>{ const b=document.createElement("button"); b.innerHTML=esc(sc.t)+"<small>"+esc(sc.s)+"</small>"; b.onclick=async()=>{ if(busy) return; busy=true; document.querySelectorAll(".scen button").forEach(x=>x.disabled=true); msgs.innerHTML=""; try{ await sc.run(); }finally{ busy=false; document.querySelectorAll(".scen button").forEach(x=>x.disabled=false); b.innerHTML="✓ "+esc(sc.t)+"<small>"+esc(sc.s)+"</small>"; render(); } }; $("scen").appendChild(b); });
+const note=document.createElement("p"); note.className="note"; note.textContent="Conferências da IA antes de qualquer baixa: chave do recebedor, ID nunca usado, valor atualizado e Pix presente no extrato. Se algo não bate, a decisão é sua."; $("scen").appendChild(note);
+
+let start="painel"; try{ const t=localStorage.getItem("emp-tab"); if(t && TABS.some(x=>x[0]===t)) start=t; }catch(e){}
+simForm(); show(start);
+})();
+</script>
+</body>
+</html>
