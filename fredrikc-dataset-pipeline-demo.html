@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pipeline de datasets B2B</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1f24;--mut:#5e6470;--line:#e2dfd6;--acc:#0f6b5c;--acc2:#e7f2ef;--warn:#9a5b00;--code:#f1efe8}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1c1f24;--ink:#eceae4;--mut:#a0a5ae;--line:#2d3138;--acc:#5cc2ad;--acc2:#1d302c;--warn:#e0a650;--code:#23272d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:1040px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:19px;margin:36px 0 12px}h4{margin:0 0 6px;font-size:13px;color:var(--mut);font-weight:600}
+.lead{color:var(--mut);max-width:760px;margin:0}.note{background:var(--acc2);border-radius:10px;padding:10px 14px;margin:16px 0;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:20px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.k b{display:block;font-size:24px;color:var(--acc)}.k span{color:var(--mut);font-size:13px}
+ol.st{list-style:none;padding:0;margin:0;display:grid;gap:8px}ol.st li{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+ol.st p{margin:2px 0 6px;color:var(--mut);font-size:14px}.n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--acc);color:var(--bg);display:grid;place-items:center;font-weight:700}
+code{background:var(--code);border-radius:6px;padding:2px 6px;font-size:12.5px;word-break:break-word}
+pre{background:var(--code);border-radius:8px;padding:10px;margin:0;white-space:pre-wrap;word-break:break-word;font-size:12.5px;max-height:320px;overflow:auto}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}summary{cursor:pointer;padding:12px 14px;font-weight:600}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px 14px}@media(max-width:700px){.ba{grid-template-columns:1fr}}
+.tag{background:var(--acc2);color:var(--acc);border-radius:20px;padding:2px 10px;font-size:13px;margin-right:6px}
+ul.chain{list-style:none;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:6px}ul.chain li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+ul.chain li span{display:block;color:var(--mut);font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}th{color:var(--mut);font-weight:600}
+.warn{color:var(--warn)}footer{margin-top:40px;color:var(--mut);font-size:13px}
+</style></head><body><div class="w">
+<h1>De datos crudos de empresa a dataset listo para vender</h1>
+<p class="lead">Pipeline completo en Python, corrido de punta a punta sobre una muestra de dos empresas mexicanas: correos, chats de WhatsApp,
+exportaciones del ERP, cotizaciones en PDF, facturas y pagos CFDI 4.0 y planos DXF. Todo lo que se ve abajo es la salida real de esa corrida.</p>
+<p class="note">La muestra es <b>ficticia</b> (empresas, personas, RFC, CURP y teléfonos inventados), así puedo mostrar el antes y el después sin exponer a nadie.
+Como conozco la respuesta correcta de la muestra, las métricas de calidad son medibles y no estimadas.</p>
+<div class="kpis">
+<div class="k"><b>125</b><span>documentos en el dataset</span></div>
+<div class="k"><b>20</b><span>flujos completos vinculados</span></div>
+<div class="k"><b>12</b><span>duplicados eliminados</span></div>
+<div class="k"><b>0 / 140</b><span>datos personales que se filtraron</span></div>
+<div class="k"><b>0.968</b><span>precisión del pre-etiquetado</span></div>
+<div class="k"><b>14</b><span>casos enviados a revisión humana</span></div>
+</div>
+
+<h2>Las 8 etapas, con lo que hizo cada una en esta corrida</h2>
+<ol class="st"><li><span class="n">1</span><div><b>Ingesta</b><p>Correos .eml, chats de WhatsApp, exportaciones del ERP, PDF, CFDI XML y planos DXF, cada uno con su lector.</p><code>137 documentos de 2 empresas, 0 errores ({&#x27;cfdi_xml&#x27;: 32, &#x27;chat&#x27;: 20, &#x27;email&#x27;: 38, &#x27;pdf&#x27;: 20, &#x27;erp_row&#x27;: 22, &#x27;cad_dxf&#x27;: 5})</code></div></li><li><span class="n">2</span><div><b>Normalización</b><p>Un solo esquema: columnas de cada ERP mapeadas, fechas a ISO, importes, codificación detectada.</p><code>fechas ISO en 137/137; columnas ERP mapeadas; referencias extraídas en 133</code></div></li><li><span class="n">3</span><div><b>Deduplicación</b><p>Exactos por huella del texto; reenvíos casi iguales por similitud de frases.</p><code>6 exactos + 6 reenvíos casi iguales fuera -&gt; 125 documentos</code></div></li><li><span class="n">4</span><div><b>Anonimización</b><p>Nombres, teléfonos, RFC, CURP, CLABE, correos, UUID y razones sociales: seudónimos estables por empresa.</p><code>764 reemplazos {&#x27;RFC&#x27;: 136, &#x27;UUID&#x27;: 30, &#x27;EMPRESA&#x27;: 143, &#x27;CLABE&#x27;: 16, &#x27;EMAIL&#x27;: 104, &#x27;TELEFONO&#x27;: 66, &#x27;PERSONA&#x27;: 215, &#x27;NOMBRE&#x27;: 46, &#x27;CURP&#x27;: 8}</code></div></li><li><span class="n">5</span><div><b>Pre-etiquetado</b><p>Reglas para formatos estructurados; LLM para texto libre; lo dudoso va a revisión humana.</p><code>{&#x27;rules:v1&#x27;: 125}; 14 a revisión humana</code></div></li><li><span class="n">6</span><div><b>Flujos</b><p>Cotización → orden → factura → pago, unidos por sus referencias, con resultado del flujo.</p><code>20 flujos: {&#x27;paid_in_full&#x27;: 10, &#x27;partially_paid&#x27;: 4, &#x27;invoiced_unpaid&#x27;: 2, &#x27;quote_rejected&#x27;: 2, &#x27;order_cancelled&#x27;: 2}</code></div></li><li><span class="n">7</span><div><b>Calidad</b><p>Precisión, kappa, fugas de datos personales, consistencia de montos, muestra para doble revisión.</p><code>tipo acc 0.968 kappa 0.961 | flujos P 1.0 R 1.0 | fugas PII 0/140</code></div></li><li><span class="n">8</span><div><b>Empaquetado</b><p>Parquet + JSONL, datasheet en inglés, manifest con sha256, listo para S3 cifrado.</p><code>125 filas -&gt; out\dataset\mx-b2b-workflows\v0.1</code></div></li></ol>
+
+<h2>Un flujo completo: Cotización → Orden de compra → Factura CFDI → Pago (complemento)</h2>
+<ul class="chain"><li><b>Cotización</b><span>2026-03-03 · pdf</span></li><li><b>Chat de negociación</b><span>2026-03-03 · chat</span></li><li><b>Orden de compra</b><span>2026-03-05 · erp_row</span></li><li><b>Orden de compra</b><span>2026-03-05 · email</span></li><li><b>Factura CFDI</b><span>2026-03-08 · cfdi_xml</span></li><li><b>Pago (complemento)</b><span>2026-04-01 · cfdi_xml</span></li></ul>
+<p class="lead">Resultado del flujo: <b>paid_in_full</b> · facturado $100,757.60 MXN · pagado $100,757.60 MXN · 29 días.
+Abre cada documento para ver el texto crudo junto al texto que entra al dataset.</p>
+<div style="margin-top:12px"><details open><summary><span class="tag">Cotización</span> pdf · 2026-03-03</summary><div class="ba"><div><h4>Antes (crudo)</h4><pre>ACEROS Y HERRAJES DEL BAJÍO S.A. DE C.V.
+León, Gto. RFC AHB150312KX4
+COTIZACION COT-A-2026031
+Fecha: 03/03/2026
+Cliente: Hotel Plaza Sierra S.A. de C.V. RFC: HPS220525EV7
+Atención: Ricardo Ruiz López
+Tel. +52 477 848 7016 Correo rruiz@hotel.com.mx
+12 x Malla electrosoldada 6x6 (rollo) $3,120.00 = $37,440.00
+12 x Placa de acero A36 1/2 in $2,890.00 = $34,680.00
+11 x Bisagra industrial 4 in (caja 20) $1,340.00 = $14,740.00
+Subtotal $86,860.00 IVA 16% Total $100,757.60 MXN
+Vigencia 15 días. Precios sujetos a cambio sin previo aviso.
+Vendedor: Gabriela Martínez Gómez</pre></div><div><h4>Después (dataset)</h4><pre>&lt;EMPRESA_145f&gt;
+León, Gto. RFC &lt;RFC_c9ac&gt;
+COTIZACION COT-A-2026031
+Fecha: 03/03/2026
+Cliente: &lt;EMPRESA_879a&gt; RFC: &lt;RFC_9b07&gt;
+Atención: &lt;PERSONA_842f&gt;
+Tel. &lt;TELEFONO_0c1f&gt; Correo &lt;EMAIL_6d9a&gt;
+12 x Malla electrosoldada 6x6 (rollo) $3,120.00 = $37,440.00
+12 x Placa de acero A36 1/2 in $2,890.00 = $34,680.00
+11 x Bisagra industrial 4 in (caja 20) $1,340.00 = $14,740.00
+Subtotal $86,860.00 IVA 16% Total $100,757.60 MXN
+Vigencia 15 días. Precios sujetos a cambio sin previo aviso.
+Vendedor: &lt;PERSONA_2f39&gt;</pre></div></div></details><details><summary><span class="tag">Chat de negociación</span> chat · 2026-03-03</summary><div class="ba"><div><h4>Antes (crudo)</h4><pre>03/03/26, 08:00 - Ricardo Ruiz: Buen día, me pasa precio de malla electrosoldada 6x6 (rollo)? Necesito 12
+03/03/26, 09:00 - Gabriela Martínez: Claro, en un rato le mando la cotización a rruiz@hotel.com.mx
+03/03/26, 12:00 - Gabriela Martínez: Listo, va la COT-A-2026031. Cualquier duda a este número +52 477 712 5728
+04/03/26, 11:00 - Ricardo Ruiz: Gracias gabriela, la reviso con mi jefe y le aviso
+05/03/26, 11:00 - Ricardo Ruiz: Va, autorizado. Le mando la orden de compra por correo</pre></div><div><h4>Después (dataset)</h4><pre>03/03/26, 08:00 - &lt;PERSONA_842f&gt;: Buen día, me pasa precio de malla electrosoldada 6x6 (rollo)? Necesito 12
+03/03/26, 09:00 - &lt;PERSONA_2f39&gt;: Claro, en un rato le mando la cotización a &lt;EMAIL_6d9a&gt;
+03/03/26, 12:00 - &lt;PERSONA_2f39&gt;: Listo, va la COT-A-2026031. Cualquier duda a este número &lt;TELEFONO_e443&gt;
+04/03/26, 11:00 - &lt;PERSONA_842f&gt;: Gracias &lt;NOMBRE_5638&gt;, la reviso con mi jefe y le aviso
+05/03/26, 11:00 - &lt;PERSONA_842f&gt;: Va, autorizado. Le mando la orden de compra por correo</pre></div></div></details><details><summary><span class="tag">Orden de compra</span> erp_row · 2026-03-05</summary><div class="ba"><div><h4>Antes (crudo)</h4><pre>Pedido PED-A0501 | fecha 05/03/2026 | cliente Hotel Plaza Sierra S.A. de C.V. | RFC HPS220525EV7 | cotización COT-A-2026031 | orden cliente OC-9986 | total 100757.60 | estatus SURTIDO</pre></div><div><h4>Después (dataset)</h4><pre>Pedido PED-A0501 | fecha 05/03/2026 | cliente &lt;EMPRESA_879a&gt; | RFC &lt;RFC_9b07&gt; | cotización COT-A-2026031 | orden cliente OC-9986 | total 100757.60 | estatus SURTIDO</pre></div></div></details><details><summary><span class="tag">Orden de compra</span> email · 2026-03-05</summary><div class="ba"><div><h4>Antes (crudo)</h4><pre>Asunto: Orden de compra OC-9986 - COT-A-2026031
+De: rruiz@hotel.com.mx
+Para: gmartinez@acerosbajio.mx
+
+Buenas tardes Gabriela,
+
+Adjunto nuestra orden de compra OC-9986 correspondiente a la cotización COT-A-2026031 por un total de $100,757.60 MXN.
+Favor de facturar a Hotel Plaza Sierra S.A. de C.V., RFC HPS220525EV7.
+Entrega en planta, contacto en sitio Ricardo Ruiz López cel. +52 477 848 7016.
+Para el acceso a planta, CURP del responsable: RULR780323MGTSDS07.
+
+Atentamente,
+Ricardo Ruiz López
+Compras
+</pre></div><div><h4>Después (dataset)</h4><pre>Asunto: Orden de compra OC-9986 - COT-A-2026031
+De: &lt;EMAIL_6d9a&gt;
+Para: &lt;EMAIL_9c10&gt;
+
+Buenas tardes &lt;NOMBRE_5638&gt;,
+
+Adjunto nuestra orden de compra OC-9986 correspondiente a la cotización COT-A-2026031 por un total de $100,757.60 MXN.
+Favor de facturar a &lt;EMPRESA_879a&gt;, RFC &lt;RFC_9b07&gt;.
+Entrega en planta, contacto en sitio &lt;PERSONA_842f&gt; cel. &lt;TELEFONO_0c1f&gt;.
+Para el acceso a planta, CURP del responsable: &lt;CURP_938b&gt;.
+
+Atentamente,
+&lt;PERSONA_842f&gt;
+Compras
+</pre></div></div></details><details><summary><span class="tag">Factura CFDI</span> cfdi_xml · 2026-03-08</summary><div class="ba"><div><h4>Antes (crudo)</h4><pre>CFDI 4.0 tipo I serie A folio 1200 fecha 2026-03-08T13:00:00
+Emisor Aceros y Herrajes del Bajío S.A. de C.V. RFC AHB150312KX4
+Receptor Hotel Plaza Sierra S.A. de C.V. RFC HPS220525EV7
+Concepto: 12 x Malla electrosoldada 6x6 (rollo) a $3,120.00
+Concepto: 12 x Placa de acero A36 1/2 in a $2,890.00
+Concepto: 11 x Bisagra industrial 4 in (caja 20) a $1,340.00
+Total $100,757.60 MXN método PPD
+UUID E90FF1B2-6A12-DE8F-EC7B-3EB66605BC1D
+Pedido PED-A0501</pre></div><div><h4>Después (dataset)</h4><pre>CFDI 4.0 tipo I serie A folio 1200 fecha 2026-03-08T13:00:00
+Emisor &lt;EMPRESA_145f&gt; RFC &lt;RFC_c9ac&gt;
+Receptor &lt;EMPRESA_879a&gt; RFC &lt;RFC_9b07&gt;
+Concepto: 12 x Malla electrosoldada 6x6 (rollo) a $3,120.00
+Concepto: 12 x Placa de acero A36 1/2 in a $2,890.00
+Concepto: 11 x Bisagra industrial 4 in (caja 20) a $1,340.00
+Total $100,757.60 MXN método PPD
+UUID &lt;UUID_167d&gt;
+Pedido PED-A0501</pre></div></div></details><details><summary><span class="tag">Pago (complemento)</span> cfdi_xml · 2026-04-01</summary><div class="ba"><div><h4>Antes (crudo)</h4><pre>CFDI 4.0 tipo P serie PA folio 12001 fecha 2026-04-01T13:00:00
+Emisor Aceros y Herrajes del Bajío S.A. de C.V. RFC AHB150312KX4
+Receptor Hotel Plaza Sierra S.A. de C.V. RFC HPS220525EV7
+Pago 2026-04-01T13:00:00 monto $100,757.60 forma 03 cuenta 002182624000410800
+Factura relacionada UUID E90FF1B2-6A12-DE8F-EC7B-3EB66605BC1D parcialidad 1</pre></div><div><h4>Después (dataset)</h4><pre>CFDI 4.0 tipo P serie PA folio 12001 fecha 2026-04-01T13:00:00
+Emisor &lt;EMPRESA_145f&gt; RFC &lt;RFC_c9ac&gt;
+Receptor &lt;EMPRESA_879a&gt; RFC &lt;RFC_9b07&gt;
+Pago 2026-04-01T13:00:00 monto $100,757.60 forma 03 cuenta &lt;CLABE_f87c&gt;
+Factura relacionada UUID &lt;UUID_167d&gt; parcialidad 1</pre></div></div></details></div>
+
+<h2>Control de calidad</h2>
+<div class="grid2">
+<div class="card"><h4>Tipo de documento (pre-etiqueta vs. respuesta correcta)</h4>
+<p>Precisión <b>0.968</b> · kappa de Cohen <b>0.961</b></p>
+<table><tr><th>tipo</th><th>precisión</th><th>recall</th><th>n</th></tr><tr><td>chat_negociacion</td><td>1.0</td><td>1.0</td><td>20</td></tr><tr><td>correo_seguimiento</td><td>1.0</td><td>0.6</td><td>10</td></tr><tr><td>cotizacion</td><td>1.0</td><td>1.0</td><td>20</td></tr><tr><td>factura</td><td>1.0</td><td>1.0</td><td>16</td></tr><tr><td>orden_compra</td><td>1.0</td><td>1.0</td><td>36</td></tr><tr><td>otro</td><td>0.5</td><td>1.0</td><td>4</td></tr><tr><td>pago</td><td>1.0</td><td>1.0</td><td>14</td></tr><tr><td>plano_cad</td><td>1.0</td><td>1.0</td><td>5</td></tr></table>
+<p class="warn" style="font-size:13.5px">Errores encontrados:</p><ul style="font-size:13.5px;padding-left:18px"><li>doc_2ebb0fb5a6d0: pre-etiqueta <b>otro</b>, correcto <b>correo_seguimiento</b> (confianza 0.4) → enviado a revisión</li><li>doc_a6a20116a089: pre-etiqueta <b>otro</b>, correcto <b>correo_seguimiento</b> (confianza 0.4) → enviado a revisión</li><li>doc_f15467d2e721: pre-etiqueta <b>otro</b>, correcto <b>correo_seguimiento</b> (confianza 0.4) → enviado a revisión</li><li>doc_4a91a2bc5257: pre-etiqueta <b>otro</b>, correcto <b>correo_seguimiento</b> (confianza 0.4) → enviado a revisión</li></ul>
+<p style="font-size:13.5px;color:var(--mut)">Son correos de seguimiento sin palabras clave ("¿Cuándo llega lo de la OC…?"): justo el texto libre que en producción va al LLM y al revisor.</p></div>
+<div class="card"><h4>Flujos y datos personales</h4>
+<table>
+<tr><td>Vinculación de flujos, precisión por pares</td><td><b>1.0</b></td></tr>
+<tr><td>Vinculación de flujos, recall por pares</td><td><b>1.0</b></td></tr>
+<tr><td>Resultado del flujo correcto</td><td><b>1.0</b></td></tr>
+<tr><td>Datos personales sembrados y buscados en la salida</td><td><b>140</b></td></tr>
+<tr><td>Encontrados en la salida</td><td><b>0</b></td></tr>
+<tr><td>Detectores corridos otra vez sobre la salida</td><td><b>0</b> hallazgos</td></tr>
+<tr><td>Chequeos de montos (pagado ≤ facturado, pago con factura)</td><td><b>0</b> fallas</td></tr>
+<tr><td>Muestra para doble revisión</td><td><b>36</b> casos</td></tr>
+</table>
+<p style="font-size:13.5px;color:var(--mut)">La primera corrida encontró 8 fugas (un formato de teléfono y una variante de CURP que los detectores no cubrían). Este chequeo existe para eso: se corrigió el detector y se volvió a medir.</p>
+<p style="font-size:13.5px;color:var(--mut)">La muestra de revisión se exporta como tareas de Label Studio con la pre-etiqueta cargada, más un campo para marcar fugas de datos personales.</p></div>
+</div>
+
+<h2>Lo que se entrega</h2>
+<div class="grid2">
+<div class="card"><h4>Archivos (manifest con sha256, verificado antes de subir a S3)</h4>
+<table><tr><th>archivo</th><th>bytes</th><th>filas</th><th>sha256</th></tr><tr><td>DATASHEET.md</td><td>4,424</td><td></td><td><code>a464310d61b9…</code></td></tr><tr><td>documents.jsonl</td><td>117,622</td><td>125</td><td><code>d85ba1e594e3…</code></td></tr><tr><td>documents.parquet</td><td>38,609</td><td>125</td><td><code>294c41460f41…</code></td></tr><tr><td>qa_report.json</td><td>2,741</td><td></td><td><code>1e596fc7bd38…</code></td></tr><tr><td>workflows.jsonl</td><td>21,859</td><td>20</td><td><code>73870db9477f…</code></td></tr><tr><td>workflows.parquet</td><td>14,926</td><td>20</td><td><code>6c9c1e23e17f…</code></td></tr></table></div>
+<div class="card"><h4>Un registro de workflows.jsonl</h4><pre>{
+ &quot;workflow_id&quot;: &quot;wf_co_01_001&quot;,
+ &quot;company_id&quot;: &quot;co_01&quot;,
+ &quot;task&quot;: &quot;B2B sale: quote -&gt; purchase order -&gt; invoice (CFDI) -&gt; payment&quot;,
+ &quot;stages_present&quot;: [
+  &quot;cotizacion&quot;,
+  &quot;orden_compra&quot;,
+  &quot;factura&quot;,
+  &quot;pago&quot;
+ ],
+ &quot;outcome&quot;: &quot;paid_in_full&quot;,
+ &quot;amount_invoiced_mxn&quot;: 100757.6,
+ &quot;amount_paid_mxn&quot;: 100757.6,
+ &quot;start_date&quot;: &quot;2026-03-03T00:00:00&quot;,
+ &quot;end_date&quot;: &quot;2026-04-01T13:00:00&quot;,
+ &quot;duration_days&quot;: 29,
+ &quot;n_documents&quot;: 6
+}</pre></div>
+</div>
+<div class="card" style="margin-top:12px"><h4>Un registro de documents.jsonl</h4><pre>{
+ &quot;doc_id&quot;: &quot;doc_edde31f8d142&quot;,
+ &quot;company_id&quot;: &quot;co_01&quot;,
+ &quot;source_type&quot;: &quot;cfdi_xml&quot;,
+ &quot;source_ref&quot;: &quot;cfdi_xml/cec7&quot;,
+ &quot;created_at&quot;: &quot;2026-03-08T13:00:00&quot;,
+ &quot;language&quot;: &quot;es-MX&quot;,
+ &quot;title&quot;: &quot;CFDI A1200&quot;,
+ &quot;text&quot;: &quot;CFDI 4.0 tipo I serie A folio 1200 fecha 2026-03-08T13:00:00\nEmisor &lt;EMPRESA_145f&gt; RFC &lt;RFC_c9ac&gt;\nReceptor &lt;EMPRESA_879a&gt; RFC &lt;RFC_9b07&gt;\nConcepto: 12 x Malla electrosoldada 6x6 (rollo) a $3,120.00\nConcepto: 12 x Placa de acero A36 1/2 in a $2,890.00\nConcepto: 11 x Bisagra industrial 4 in (caja 20) a $1,340.00\nTotal $100,757.60 MXN método PPD\nUUID &lt;UUID_167d&gt;\nPedido PED-A0501&quot;,
+ &quot;doc_type&quot;: &quot;factura&quot;,
+ &quot;doc_type_score&quot;: 0.99,
+ &quot;label_source&quot;: &quot;rules:v1&quot;,
+ &quot;review_status&quot;: &quot;auto_accepted&quot;,
+ &quot;workflow_id&quot;: &quot;wf_co_01_001&quot;,
+ &quot;workflow_step&quot;: 3,
+ &quot;refs&quot;: {
+  &quot;pedido&quot;: [
+   &quot;PED-A0501&quot;
+  ],
+  &quot;uuid&quot;: [
+   &quot;&lt;UUID_167d&gt;&quot;
+  ],
+  &quot;factura&quot;: [
+   &quot;A1200&quot;
+  ]
+ },
+ &quot;amount_mxn&quot;: 100757.6,
+ &quot;content_sha256&quot;: &quot;7f8fade300747d04908ad4fae32275857aededb516e01973cd4b643e2b8246c2&quot;,
+ &quot;pii_replacements&quot;: 5,
+ &quot;schema_version&quot;: &quot;0.1.0&quot;
+}</pre></div>
+
+<footer>Demo de pipeline · Python (pandas, pyarrow, pdfplumber) · pre-etiquetado LLM opcional · entrega en Parquet/JSONL con datasheet en inglés.
+Esta corrida usó solo reglas para el pre-etiquetado (sin llamadas al LLM).</footer>
+</div></body></html>
