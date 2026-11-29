@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plataforma de seguros – demo cotización a emisión</title>
+<meta name="description" content="Simulación de una plataforma de comercialización de seguros: motor de productos y tarifas versionadas, comparador con dos aseguradoras, pago con 3D Secure y cobro recurrente, emisión de póliza en PDF, portal del cliente, conciliación, auditoría y permisos.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f3f5f8;--card:#fff;--ink:#17212b;--muted:#5b6876;--line:#dce2e9;
+  --accent:#0f5fd7;--accent-soft:#e6efff;--ok:#16794a;--ok-soft:#e3f4ea;
+  --warn:#8f5600;--warn-soft:#fff2d9;--bad:#b42318;--bad-soft:#fde7e5;--hl:#fff8c4;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0e1317;--card:#161d23;--ink:#e5ecf2;--muted:#98a6b3;--line:#29333d;
+  --accent:#5c9dff;--accent-soft:#15253b;--ok:#4cc38a;--ok-soft:#13281d;--warn:#f0b450;--warn-soft:#2c2311;
+  --bad:#ff7b72;--bad-soft:#2e1614;--hl:#3a3410;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{max-width:1240px;margin:0 auto;padding:18px 16px 6px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between}
+h1{font-size:21px;margin:0}
+.sub{color:var(--muted);margin:2px 0 0;max-width:780px;font-size:14px}
+.role{display:flex;gap:6px;align-items:center;font-size:13px}
+.role select{width:auto}
+nav{max-width:1240px;margin:10px auto 0;padding:0 16px;display:flex;gap:6px;flex-wrap:wrap}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:1240px;margin:0 auto;padding:12px 16px 48px}
+.tab{display:none}.tab.on{display:block}
+.guide{background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
+.guide ol{margin:4px 0 0;padding-left:20px}
+.cols{display:grid;grid-template-columns:360px 1fr;gap:14px;align-items:start}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media (max-width:900px){.cols,.cols2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;min-width:0}
+.card h2{font-size:15px;margin:0 0 10px}
+.card h3{font-size:14px;margin:12px 0 6px}
+.muted{color:var(--muted);font-size:13px}
+.f{margin-bottom:9px}.f label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:2px}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.btn{border:0;background:var(--accent);color:#fff;border-radius:8px;padding:8px 13px;cursor:pointer;font:inherit;font-size:14px;white-space:nowrap}
+.btn.ghost{background:var(--accent-soft);color:var(--accent)}
+.btn.warn{background:var(--warn-soft);color:var(--warn)}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0}
+.chk input{width:auto;margin-top:3px}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.offer{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.offer.best{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.offer .price{font-size:22px;font-weight:650}
+.offer ul{margin:0;padding-left:18px;font-size:13px}
+.offer .no{color:var(--muted);text-decoration:line-through}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td input{padding:4px 6px;width:80px}
+.mono{font-family:var(--mono);font-size:12px}
+.log{font-size:12.5px;max-height:340px;overflow:auto}
+.log div{padding:5px 0;border-bottom:1px dashed var(--line)}
+.explain{border-left:3px solid var(--accent);padding:6px 10px;background:var(--bg);font-size:13px;border-radius:0 8px 8px 0;margin:8px 0}
+.explain.bad{border-color:var(--bad)}.explain.ok{border-color:var(--ok)}.explain.warn{border-color:var(--warn)}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.steps span{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.steps span.done{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.steps span.now{background:var(--accent);color:#fff;border-color:transparent}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.modal .box{background:var(--card);border-radius:14px;padding:18px;max-width:380px;width:100%;border:1px solid var(--line)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:9px;font-size:13.5px;display:none;z-index:10;max-width:92vw}
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.subnav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 11px;border-radius:99px;cursor:pointer;font:inherit;font-size:13px}
+.subnav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sub-tab{display:none}.sub-tab.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.kpi b{display:block;font-size:20px}
+.kpi span{font-size:12px;color:var(--muted)}
+.diff-add{background:var(--ok-soft)}.diff-del{background:var(--bad-soft);text-decoration:line-through}
+footer{max-width:1240px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Plataforma de seguros · demo de cotización a emisión</h1>
+    <p class="sub">Simulación con datos ficticios. Las dos aseguradoras, la pasarela y los envíos son simulados en el navegador, pero los flujos y las reglas son los que tendría el sistema real.</p>
+  </div>
+  <div class="role">Entrar como
+    <select id="role" onchange="setRole(this.value)">
+      <option value="admin">Administrador</option>
+      <option value="operador">Operador comercial</option>
+      <option value="finanzas">Finanzas</option>
+    </select>
+  </div>
+</header>
+<nav id="nav">
+  <button class="on" data-t="cotizar">1 · Cotizar y comparar</button>
+  <button data-t="pagar">2 · Pagar y emitir</button>
+  <button data-t="portal">3 · Portal del cliente</button>
+  <button data-t="admin">4 · Panel administrativo</button>
+</nav>
+<main>
+
+<!-- COTIZAR -->
+<section class="tab on" id="t-cotizar">
+  <div class="guide"><b>Qué probar:</b>
+    <ol>
+      <li>Cotiza un seguro de auto o de hogar: las dos aseguradoras responden en paralelo y se comparan precio y coberturas.</li>
+      <li>Marca «Simular caída de Aseguradora Sur»: la cotización no se bloquea, se muestran las ofertas disponibles y se avisa cuál no respondió.</li>
+      <li>Prueba un conductor de 17 años o un auto de 2003 con el plan Todo riesgo: las reglas del producto lo explican en vez de dar un precio equivocado.</li>
+    </ol>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h2>Datos para cotizar</h2>
+      <div class="f"><label>Producto</label>
+        <select id="q-prod" onchange="renderQuoteFields()"></select></div>
+      <div id="q-fields"></div>
+      <div class="f"><label>Nombre del cliente</label><input id="q-name" value="Laura Méndez"></div>
+      <div class="f"><label>Correo</label><input id="q-mail" value="laura@example.com"></div>
+      <div class="f"><label>WhatsApp</label><input id="q-wa" value="+00 555 0101"></div>
+      <label class="chk"><input type="checkbox" id="sim-down"> Simular caída de Aseguradora Sur (no responde en 3 s)</label>
+      <button class="btn" id="btn-quote" onclick="runQuote()">Cotizar con las dos aseguradoras</button>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Comparador</h2>
+        <div id="q-status" class="muted">Completa los datos y cotiza.</div>
+        <div class="offers" id="offers"></div>
+      </div>
+      <div class="card">
+        <h2>Cómo se calculó</h2>
+        <div id="q-explain" class="muted">Aquí aparece el detalle: tarifa usada, versión, factores y reglas aplicadas. Es lo que el operador ve si un cliente pregunta «¿por qué me cobran esto?».</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PAGAR -->
+<section class="tab" id="t-pagar">
+  <div class="guide"><b>Qué probar:</b>
+    <ol>
+      <li>Elige una oferta en el comparador y paga con la tarjeta de prueba <span class="mono">4000 0000 0000 3220</span>: el banco pide 3D Secure (código <span class="mono">123456</span>).</li>
+      <li>Haz doble clic en «Pagar» o pulsa «Reenviar aviso del banco»: el cobro se registra una sola vez.</li>
+      <li>Marca «Simular fallo de emisión en la aseguradora»: el pago queda guardado, la póliza queda pendiente y se reintenta sin cobrar de nuevo.</li>
+    </ol>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h2>Pago</h2>
+      <div id="pay-sel" class="muted">Primero elige una oferta en «Cotizar y comparar».</div>
+      <div id="pay-form" style="display:none">
+        <div class="f"><label>Forma de pago</label>
+          <select id="p-freq" onchange="renderPaySummary()"><option value="anual">Pago anual único</option><option value="mensual">12 cuotas mensuales (cobro recurrente)</option></select></div>
+        <div id="pay-sum" class="explain"></div>
+        <div class="f"><label>Tarjeta de prueba</label>
+          <select id="p-card">
+            <option value="4000000000003220">4000 0000 0000 3220 · pide 3D Secure</option>
+            <option value="4242424242424242">4242 4242 4242 4242 · aprobada sin desafío</option>
+            <option value="4000000000000002">4000 0000 0000 0002 · rechazada por el banco</option>
+          </select></div>
+        <label class="chk"><input type="checkbox" id="sim-issue-fail"> Simular fallo de emisión en la aseguradora</label>
+        <div class="row">
+          <button class="btn" id="btn-pay" onclick="pay()">Pagar</button>
+          <button class="btn ghost" id="btn-webhook" onclick="replayWebhook()" disabled>Reenviar aviso del banco</button>
+        </div>
+        <p class="muted">Clave única del intento de pago: <span class="mono" id="idem">—</span></p>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Estado de la operación</h2>
+        <div class="steps" id="steps"></div>
+        <div id="pay-log" class="log"></div>
+      </div>
+      <div class="card" id="issued-card" style="display:none">
+        <h2>Póliza</h2>
+        <div id="issued"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PORTAL -->
+<section class="tab" id="t-portal">
+  <div class="guide">Vista del cliente <b id="portal-who"></b>: sus pólizas, documentos, cuotas y pagos. Puede descargar la póliza en PDF, cambiar la tarjeta de las cuotas o pedir la cancelación sin escribir a nadie.</div>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><div class="f" style="max-width:340px"><label>Cliente</label><select id="portal-client" onchange="renderPortal()"></select></div></div>
+    <div id="portal"></div>
+  </div>
+</section>
+
+<!-- ADMIN -->
+<section class="tab" id="t-admin">
+  <div class="kpis" id="kpis"></div>
+  <div class="subnav" id="subnav">
+    <button class="on" data-s="tarifas">Productos y tarifas</button>
+    <button data-s="polizas">Pólizas</button>
+    <button data-s="cobros">Cobros recurrentes</button>
+    <button data-s="conc">Conciliación</button>
+    <button data-s="notif">Notificaciones</button>
+    <button data-s="audit">Auditoría</button>
+    <button data-s="perm">Permisos</button>
+  </div>
+
+  <div class="sub-tab on" id="s-tarifas">
+    <div class="card">
+      <h2>Motor de productos, reglas y tarifas</h2>
+      <p class="muted">Cada cambio crea una versión nueva. Las cotizaciones ya enviadas conservan el precio de la versión con la que se calcularon durante 15 días, así un cliente no ve un precio en el correo y otro al pagar. Prueba con el rol «Operador comercial»: el botón se bloquea y el intento queda en auditoría.</p>
+      <div class="row" style="margin-bottom:8px"><div class="f" style="max-width:260px"><label>Producto</label><select id="t-prod" onchange="renderTariffs()"></select></div>
+      <div class="muted" id="t-ver"></div></div>
+      <div class="tablewrap" id="t-table"></div>
+      <h3>Reglas de aceptación</h3>
+      <div id="t-rules" class="muted"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="btn-save-t" onclick="saveTariffs()">Guardar como nueva versión</button><span></span></div>
+      <h3>Historial de versiones</h3>
+      <div id="t-hist" class="log"></div>
+    </div>
+  </div>
+
+  <div class="sub-tab" id="s-polizas">
+    <div class="card"><h2>Pólizas</h2><div class="tablewrap" id="pol-table"></div></div>
+  </div>
+
+  <div class="sub-tab" id="s-cobros">
+    <div class="card">
+      <h2>Cobros recurrentes</h2>
+      <p class="muted">Las cuotas se cobran solas con la tarjeta guardada (sin volver a pedir 3D Secure en cada cuota). Si una cuota es rechazada se reintenta a los 3 y 7 días con aviso al cliente; si sigue impaga, la póliza pasa a «en mora» y finanzas la ve aquí antes de que la aseguradora la suspenda.</p>
+      <label class="chk"><input type="checkbox" id="sim-recur-fail"> Simular que la próxima cuota de Laura Méndez es rechazada</label>
+      <div class="row"><button class="btn" id="btn-run-recur" onclick="runRecurring()">Ejecutar cobros del día</button><span></span></div>
+      <div class="tablewrap" style="margin-top:10px" id="recur-table"></div>
+    </div>
+  </div>
+
+  <div class="sub-tab" id="s-conc">
+    <div class="card">
+      <h2>Conciliación: pasarela · plataforma · aseguradora</h2>
+      <p class="muted">Se cruzan tres fuentes: lo que la pasarela dice que cobró, las pólizas de la plataforma y la liquidación que envía cada aseguradora. Importa la liquidación simulada para ver las diferencias típicas.</p>
+      <div class="row"><button class="btn" id="btn-import" onclick="importSettlement()">Importar liquidación de las aseguradoras</button><button class="btn ghost" onclick="exportCSV()">Exportar CSV</button></div>
+      <div class="tablewrap" style="margin-top:10px" id="conc-table"></div>
+    </div>
+  </div>
+
+  <div class="sub-tab" id="s-notif">
+    <div class="card"><h2>Notificaciones enviadas (correo y WhatsApp)</h2><p class="muted">Cada aviso sale de una plantilla y queda registrado con su estado. En WhatsApp se usan plantillas aprobadas.</p><div id="notif" class="log"></div></div>
+  </div>
+
+  <div class="sub-tab" id="s-audit">
+    <div class="card"><h2>Auditoría de acciones</h2><p class="muted">Quién hizo qué, cuándo y qué cambió. Cada registro incluye la huella del anterior: si alguien borra o edita una línea, la cadena deja de cuadrar.</p>
+    <div class="row" style="margin-bottom:8px"><button class="btn ghost" onclick="verifyChain()">Verificar cadena</button><button class="btn warn" onclick="tamper()">Simular edición indebida de un registro</button></div>
+    <div id="chain-res"></div>
+    <div id="audit" class="log"></div></div>
+  </div>
+
+  <div class="sub-tab" id="s-perm">
+    <div class="card"><h2>Permisos por rol</h2><p class="muted">Los permisos se validan en el servidor, no solo escondiendo botones. Cambia el rol arriba a la derecha y prueba acciones bloqueadas.</p><div class="tablewrap" id="perm-table"></div></div>
+  </div>
+</section>
+</main>
+<footer>Demo de propuesta · todos los nombres, tarjetas, montos y aseguradoras son ficticios · moneda de ejemplo: USD (configurable).</footer>
+
+<div class="modal" id="m3ds"><div class="box">
+  <h2 style="margin-top:0;font-size:16px">Verificación de tu banco (3D Secure)</h2>
+  <p class="muted">Tu banco envió un código a tu celular para confirmar el pago de <b id="m3ds-amt"></b>. Código de prueba: <span class="mono">123456</span></p>
+  <input id="m3ds-code" placeholder="Código de 6 dígitos" maxlength="6">
+  <div class="row" style="margin-top:10px"><button class="btn" onclick="confirm3ds()">Confirmar</button><button class="btn ghost" onclick="cancel3ds()">Cancelar</button></div>
+  <p id="m3ds-err" style="color:var(--bad);font-size:13px"></p>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- utilidades ---------- */
+const $=id=>document.getElementById(id);
+const money=n=>'USD '+(Math.round(n*100)/100).toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
+const now=()=>new Date();
+const ts=d=>(d||now()).toLocaleString('es',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rid=p=>p+'-'+Math.random().toString(36).slice(2,8).toUpperCase();
+function fnv(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return ('0000000'+(h>>>0).toString(16)).slice(-8)}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3200)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- roles y permisos ---------- */
+const ROLES={admin:'Administrador',operador:'Operador comercial',finanzas:'Finanzas'};
+const PERMS=[
+  ['cotizar','Cotizar y vender',['admin','operador']],
+  ['tarifas','Editar productos, reglas y tarifas',['admin']],
+  ['polizas_ver','Ver pólizas y clientes',['admin','operador','finanzas']],
+  ['reenviar','Reenviar documentos y avisos',['admin','operador']],
+  ['cobros','Ejecutar cobros recurrentes',['admin','finanzas']],
+  ['conciliar','Conciliar e importar liquidaciones',['admin','finanzas']],
+  ['reembolso','Aprobar cancelaciones y reembolsos',['admin','finanzas']],
+  ['auditoria','Ver auditoría',['admin','finanzas']],
+];
+let role='admin';
+function can(p){const r=PERMS.find(x=>x[0]===p);return r&&r[2].includes(role)}
+function guard(p,what){if(can(p))return true;audit('BLOQUEADO',`${ROLES[role]} intentó: ${what} (sin permiso «${PERMS.find(x=>x[0]===p)[1]}»)`);toast('Bloqueado por permisos. El intento quedó en auditoría.');return false}
+function setRole(r){role=r;audit('SESIÓN',`Cambio de usuario a ${ROLES[r]}`);renderAll()}
+
+/* ---------- auditoría encadenada ---------- */
+const AUD=[];
+function audit(type,msg,detail){const prev=AUD.length?AUD[AUD.length-1].h:'00000000';const e={t:ts(),who:ROLES[role],type,msg,detail:detail||'',prev};e.h=fnv(prev+e.t+e.who+e.type+e.msg+e.detail);AUD.push(e);if($('audit'))renderAudit()}
+function renderAudit(){if(!can('auditoria')){$('audit').innerHTML='<div class="muted">Tu rol no puede ver la auditoría.</div>';return}
+  $('audit').innerHTML=AUD.slice().reverse().map(e=>`<div><span class="pill ${e.type==='BLOQUEADO'?'bad':e.type.startsWith('TARIFA')?'warn':''}">${e.type}</span> <b>${esc(e.who)}</b> · ${e.t}<br>${esc(e.msg)}${e.detail?`<br><span class="muted">${esc(e.detail)}</span>`:''}<br><span class="mono muted">huella ${e.h} · anterior ${e.prev}</span></div>`).join('')}
+function verifyChain(){let prev='00000000',bad=-1;for(let i=0;i<AUD.length;i++){const e=AUD[i];const h=fnv(prev+e.t+e.who+e.type+e.msg+e.detail);if(e.prev!==prev||h!==e.h){bad=i;break}prev=e.h}
+  $('chain-res').innerHTML=bad<0?`<div class="explain ok">Cadena íntegra: ${AUD.length} registros, ninguno fue alterado.</div>`:`<div class="explain bad">El registro #${bad+1} (${esc(AUD[bad].msg.slice(0,60))}…) fue modificado después de escribirse. Desde ahí la cadena no cuadra.</div>`}
+function tamper(){const i=AUD.findIndex(e=>e.type==='PAGO APROBADO'||e.type==='TARIFA');const e=AUD[i>=0?i:0];e.msg=e.msg.replace(/USD [\d.,]+/,'USD 1,00')+' ';renderAudit();toast('Se editó un registro a mano. Pulsa «Verificar cadena».')}
+
+/* ---------- motor de productos ---------- */
+const PRODUCTS={
+  auto:{name:'Seguro de auto',ver:3,hist:[{v:1,t:'01/10 09:12',who:'Administrador',note:'Versión inicial'},{v:2,t:'20/10 16:40',who:'Administrador',note:'Ajuste de tasa Todo riesgo Norte'},{v:3,t:'14/11 11:05',who:'Administrador',note:'Recargo uso comercial 1,25 → 1,30'}],
+    fields:[['edad','Edad del conductor','number',34],['anio','Año del vehículo','number',2019],['valor','Valor del vehículo (USD)','number',18000],['uso','Uso','select','particular',['particular','comercial']]],
+    plans:{rc:{name:'Responsabilidad civil',cov:['Daños a terceros','Asistencia en ruta']},robo:{name:'RC + robo e incendio',cov:['Daños a terceros','Asistencia en ruta','Robo total','Incendio']},total:{name:'Todo riesgo',cov:['Daños a terceros','Asistencia en ruta','Robo total','Incendio','Daños propios','Auto de reemplazo']}},
+    allCov:['Daños a terceros','Asistencia en ruta','Robo total','Incendio','Daños propios','Auto de reemplazo'],
+    tariff:{norte:{rc:{base:180,pct:0},robo:{base:150,pct:1.1},total:{base:120,pct:2.9}},sur:{rc:{base:165,pct:0},robo:{base:170,pct:1.0},total:{base:140,pct:3.1}}},
+    factors:{joven:1.35,comercial:1.30},
+    rules:'Edad del conductor entre 18 y 80 años · Todo riesgo solo para autos de hasta 15 años · Conductores menores de 25: factor ×1,35 · Uso comercial: factor ×1,30 · Aseguradora Sur no cubre robo para autos de más de 12 años.'},
+  hogar:{name:'Seguro de hogar',ver:2,hist:[{v:1,t:'01/10 09:20',who:'Administrador',note:'Versión inicial'},{v:2,t:'05/11 10:02',who:'Administrador',note:'Nueva zona C'}],
+    fields:[['inm','Valor del inmueble (USD)','number',95000],['cont','Valor del contenido (USD)','number',15000],['zona','Zona de riesgo','select','B',['A','B','C']]],
+    plans:{basico:{name:'Incendio y daños',cov:['Incendio','Daños por agua']},completo:{name:'Hogar completo',cov:['Incendio','Daños por agua','Robo de contenido','Responsabilidad civil familiar','Asistencia 24 h']}},
+    allCov:['Incendio','Daños por agua','Robo de contenido','Responsabilidad civil familiar','Asistencia 24 h'],
+    tariff:{norte:{basico:{base:60,pct:0.09},completo:{base:90,pct:0.16}},sur:{basico:{base:55,pct:0.10},completo:{base:80,pct:0.17}}},
+    factors:{A:0.9,B:1.0,C:1.25},
+    rules:'Valor del inmueble entre USD 20.000 y USD 600.000 · Robo de contenido requiere contenido declarado mayor a USD 2.000 · Factor por zona A ×0,9 · B ×1,0 · C ×1,25.'}
+};
+const INSURERS={norte:'Aseguradora Norte',sur:'Aseguradora Sur'};
+
+function calc(prodKey,ins,plan,inp,tariff,factors){
+  const P=PRODUCTS[prodKey];tariff=tariff||P.tariff;factors=factors||P.factors;const t=tariff[ins][plan];const steps=[];let reject=null;
+  if(prodKey==='auto'){
+    const age=+inp.edad,year=+inp.anio,val=+inp.valor,vage=2026-year;
+    if(age<18||age>80)reject='La edad del conductor debe estar entre 18 y 80 años.';
+    else if(plan==='total'&&vage>15)reject=`Todo riesgo solo se ofrece para autos de hasta 15 años (este tiene ${vage}).`;
+    else if(ins==='sur'&&plan!=='rc'&&vage>12)reject=`${INSURERS.sur} no cubre robo para autos de más de 12 años.`;
+    if(reject)return{reject};
+    let p=t.base+val*t.pct/100;steps.push(`Base ${money(t.base)} + ${t.pct}% del valor (${money(val*t.pct/100)})`);
+    if(age<25){p*=factors.joven;steps.push(`Conductor menor de 25: ×${factors.joven}`)}
+    if(inp.uso==='comercial'){p*=factors.comercial;steps.push(`Uso comercial: ×${factors.comercial}`)}
+    return{annual:Math.round(p*100)/100,steps};
+  }else{
+    const inm=+inp.inm,cont=+inp.cont,z=inp.zona;
+    if(inm<20000||inm>600000)reject='El valor del inmueble debe estar entre USD 20.000 y USD 600.000.';
+    else if(plan==='completo'&&cont<2000)reject='Robo de contenido requiere declarar más de USD 2.000 de contenido.';
+    if(reject)return{reject};
+    let p=t.base+(inm+cont)*t.pct/100;steps.push(`Base ${money(t.base)} + ${t.pct}% de lo asegurado (${money((inm+cont)*t.pct/100)})`);
+    p*=factors[z];steps.push(`Zona ${z}: ×${factors[z]}`);
+    return{annual:Math.round(p*100)/100,steps};
+  }
+}
+
+/* ---------- estado ---------- */
+const S={runs:0,quotes:[],sel:null,policies:[],tx:[],notif:[],settlement:null,attempt:null};
+function notify(ch,to,tpl,body,status){S.notif.unshift({t:ts(),ch,to,tpl,body,status:status||'entregado'});if($('notif'))renderNotif()}
+function renderNotif(){$('notif').innerHTML=S.notif.map(n=>`<div><span class="pill ${n.ch==='WhatsApp'?'ok':''}">${n.ch}</span> ${n.t} → ${esc(n.to)} · plantilla <span class="mono">${n.tpl}</span> · <span class="pill ${n.status==='entregado'?'ok':'warn'}">${n.status}</span><br>${esc(n.body)}</div>`).join('')||'<div class="muted">Sin envíos todavía.</div>'}
+
+/* datos iniciales */
+function seed(){
+  const mk=(id,client,mail,wa,prod,ins,plan,annual,freq,paidN,ver,daysAgo)=>{
+    const start=new Date(now().getTime()-daysAgo*864e5);
+    const p={id,client,mail,wa,prod,ins,plan,annual,freq,ver,start,status:'vigente',installments:[],card:'•••• 4242',quoteId:rid('COT')};
+    if(freq==='mensual'){const m=Math.round(annual*1.05/12*100)/100;for(let i=0;i<12;i++){const d=new Date(start);d.setMonth(d.getMonth()+i);p.installments.push({n:i+1,due:d,amount:m,status:i<paidN?'pagada':'pendiente',tries:0})}}
+    else p.installments.push({n:1,due:start,amount:annual,status:'pagada',tries:0});
+    p.installments.filter(x=>x.status==='pagada').forEach(x=>{const t={id:rid('TX'),policy:id,amount:x.amount,date:x.due,kind:freq==='mensual'?'cuota '+x.n:'anual',status:'aprobado'};S.tx.push(t);x.tx=t.id});
+    S.policies.push(p);
+  };
+  mk('POL-24017','Laura Méndez','laura@example.com','+00 555 0101','auto','sur','robo',518.4,'mensual',2,2,62);
+  mk('POL-24022','Tomás Rivas','tomas@example.com','+00 555 0144','hogar','norte','completo',266.0,'anual',1,1,40);
+  mk('POL-24031','Camila Soto','camila@example.com','+00 555 0177','auto','norte','total',706.5,'mensual',1,3,20);
+  // la cuota de hoy de Laura y Camila vence hoy
+  S.policies.forEach(p=>{if(p.freq==='mensual'){const next=p.installments.find(i=>i.status==='pendiente');next.due=now()}});
+  // cobro huérfano: el banco aprobó pero el cliente cerró la ventana antes de volver
+  S.tx.push({id:rid('TX'),policy:null,amount:47.25,date:new Date(now().getTime()-2*864e5),kind:'sesión abandonada',status:'aprobado',orphan:true,client:'Mario Peña'});
+  audit('SISTEMA','Datos de ejemplo cargados: 3 pólizas, 5 cobros');
+}
+
+/* ---------- cotizar ---------- */
+function renderQuoteFields(){const P=PRODUCTS[$('q-prod').value];
+  $('q-fields').innerHTML=P.fields.map(f=>`<div class="f"><label>${f[1]}</label>${f[2]==='select'?`<select id="qf-${f[0]}">${f[4].map(o=>`<option ${o===f[3]?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="qf-${f[0]}" type="number" value="${f[3]}">`}</div>`).join('')+
+  `<div class="f"><label>Plan</label><select id="q-plan">${Object.entries(P.plans).map(([k,v])=>`<option value="${k}" ${k==='robo'||k==='completo'?'selected':''}>${v.name}</option>`).join('')}</select></div>`}
+async function providerQuote(ins,prod,plan,inp){
+  const down=ins==='sur'&&$('sim-down').checked;
+  const lat=400+Math.random()*700;
+  return Promise.race([
+    (async()=>{if(down){await sleep(10000);return null}await sleep(lat);return{ins,ms:Math.round(lat),...calc(prod,ins,plan,inp)}})(),
+    sleep(3000).then(()=>({ins,timeout:true}))
+  ]);
+}
+async function runQuote(){
+  if(!guard('cotizar','cotizar un seguro'))return;
+  const prod=$('q-prod').value,P=PRODUCTS[prod],plan=$('q-plan').value,inp={};P.fields.forEach(f=>inp[f[0]]=$('qf-'+f[0]).value);
+  $('btn-quote').disabled=true;$('offers').innerHTML='';$('q-status').innerHTML='Consultando a las dos aseguradoras en paralelo…';
+  const t0=performance.now();
+  const res=await Promise.all(Object.keys(INSURERS).map(i=>providerQuote(i,prod,plan,inp)));
+  $('btn-quote').disabled=false;
+  const ms=Math.round(performance.now()-t0);
+  const ok=res.filter(r=>r.annual);const best=ok.length?Math.min(...ok.map(r=>r.annual)):null;
+  const quotes=[];
+  $('offers').innerHTML=res.map(r=>{
+    const name=INSURERS[r.ins];
+    if(r.timeout)return `<div class="offer"><b>${name}</b><span class="pill warn">No respondió a tiempo</span><span class="muted">Se muestran las demás ofertas. El sistema reintenta en segundo plano y avisa al cliente si llega una mejor.</span></div>`;
+    if(r.reject)return `<div class="offer"><b>${name}</b><span class="pill bad">No disponible</span><span class="muted">${esc(r.reject)}</span></div>`;
+    const q={id:rid('COT'),prod,ins:r.ins,plan,annual:r.annual,inp,ver:P.ver,client:$('q-name').value,mail:$('q-mail').value,wa:$('q-wa').value,valid:new Date(now().getTime()+15*864e5),steps:r.steps};
+    quotes.push(q);
+    const cov=P.plans[plan].cov;
+    return `<div class="offer ${r.annual===best&&ok.length>1?'best':''}"><div class="row" style="justify-content:space-between"><b style="flex:0">${name}</b>${r.annual===best&&ok.length>1?'<span class="pill ok" style="flex:0">Mejor precio</span>':''}</div>
+      <div class="price">${money(r.annual)}<span class="muted" style="font-size:13px;font-weight:400"> /año</span></div>
+      <div class="muted">o 12 cuotas de ${money(r.annual*1.05/12)}</div>
+      <ul>${P.allCov.map(c=>cov.includes(c)?`<li>${c}</li>`:`<li class="no">${c}</li>`).join('')}</ul>
+      <div class="muted mono">${q.id} · tarifa v${P.ver} · válida hasta ${q.valid.toLocaleDateString('es')} · respondió en ${r.ms} ms</div>
+      <button class="btn" onclick="choose('${q.id}')">Elegir esta oferta</button></div>`}).join('');
+  S.quotes.push(...quotes);if(quotes.length)S.runs++;
+  $('q-status').innerHTML=`${ok.length} oferta(s) en ${(ms/1000).toFixed(1)} s · plan ${P.plans[plan].name}.`;
+  $('q-explain').innerHTML=res.map(r=>`<div class="explain ${r.reject?'bad':r.timeout?'warn':'ok'}"><b>${INSURERS[r.ins]}</b> · tarifa ${P.name} v${P.ver}<br>${r.timeout?'Sin respuesta en 3 s: no se espera más para no frenar la venta.':r.reject?'Regla aplicada: '+esc(r.reject):r.steps.map(esc).join('<br>')+`<br><b>Prima anual: ${money(r.annual)}</b>`}</div>`).join('')+`<div class="muted">Reglas del producto: ${P.rules}</div>`;
+  audit('COTIZACIÓN',`${$('q-name').value}: ${P.name}, ${P.plans[plan].name}, ${ok.length} oferta(s)`,quotes.map(q=>`${q.id} ${INSURERS[q.ins]} ${money(q.annual)} (v${q.ver})`).join(' · '));
+  if(quotes.length){notify('Correo',$('q-mail').value,'cotizacion_enviada',`Hola ${$('q-name').value.split(' ')[0]}, te enviamos tu comparación de ${P.name}. Precio garantizado por 15 días.`)}
+}
+function choose(id){S.sel=S.quotes.find(q=>q.id===id);S.attempt=null;show('pagar');renderPay()}
+
+/* ---------- pago y emisión ---------- */
+const STEPS=['Oferta elegida','3D Secure','Cobro aprobado','Emisión en aseguradora','Póliza y PDF','Avisos enviados'];
+let stepState=[];
+function setStep(i,kind){stepState[i]=kind;$('steps').innerHTML=STEPS.map((s,k)=>`<span class="${stepState[k]||''}">${s}</span>`).join('')}
+function plog(t,cls){$('pay-log').insertAdjacentHTML('afterbegin',`<div class="${cls||''}"><span class="muted">${ts()}</span> · ${t}</div>`)}
+function renderPay(){
+  const q=S.sel;if(!q){$('pay-sel').style.display='block';$('pay-form').style.display='none';return}
+  const P=PRODUCTS[q.prod];
+  $('pay-sel').innerHTML=`<b>${esc(q.client)}</b> · ${P.name} · ${P.plans[q.plan].name}<br>${INSURERS[q.ins]} · <span class="mono">${q.id}</span> (tarifa v${q.ver})`;
+  $('pay-form').style.display='block';stepState=[];setStep(0,'done');setStep(1,'now');$('pay-log').innerHTML='';$('issued-card').style.display='none';$('btn-pay').disabled=false;$('btn-webhook').disabled=true;
+  S.attempt={key:rid('INT'),q,charged:null,webhooks:0};$('idem').textContent=S.attempt.key;
+  renderPaySummary();
+  if(PRODUCTS[q.prod].ver!==q.ver)plog(`La tarifa cambió a v${PRODUCTS[q.prod].ver} después de cotizar; se respeta el precio de la v${q.ver} porque la cotización sigue vigente.`,'');
+}
+function renderPaySummary(){const q=S.sel;if(!q)return;const m=$('p-freq').value==='mensual';$('pay-sum').innerHTML=m?`Primera cuota hoy: <b>${money(q.annual*1.05/12)}</b>, luego 11 cuotas iguales cada mes con la misma tarjeta (total ${money(q.annual*1.05)}, recargo 5%).`:`Pago único hoy: <b>${money(q.annual)}</b>.`}
+let payBusy=false;
+async function pay(){
+  if(!S.attempt)return;
+  if(payBusy||S.attempt.charged){plog('Segundo clic en «Pagar» ignorado: este intento ya está en curso con la misma clave. No se cobra dos veces.','');audit('PAGO',`Clic repetido ignorado (${S.attempt.key})`);return}
+  payBusy=true;$('btn-pay').disabled=true;
+  setTimeout(()=>{$('btn-pay').disabled=false},150); // permite probar el doble clic
+  const card=$('p-card').value,q=S.sel,m=$('p-freq').value==='mensual',amt=m?Math.round(q.annual*1.05/12*100)/100:q.annual;
+  S.attempt.amount=amt;S.attempt.freq=m?'mensual':'anual';
+  plog(`Intento ${S.attempt.key}: ${money(amt)} con tarjeta terminada en ${card.slice(-4)}.`);
+  await sleep(600);
+  if(card==='4000000000000002'){plog('El banco rechazó la tarjeta (fondos insuficientes). No se emite nada y el cliente recibe un enlace para reintentar.','');setStep(1,'');notify('WhatsApp',q.wa,'pago_rechazado',`Hola ${q.client.split(' ')[0]}, tu banco rechazó el pago. Puedes reintentar con otra tarjeta desde este enlace; tu precio sigue vigente hasta el ${q.valid.toLocaleDateString('es')}.`);audit('PAGO RECHAZADO',`${q.client} ${money(amt)} · ${S.attempt.key}`);payBusy=false;return}
+  if(card==='4000000000003220'){$('m3ds-amt').textContent=money(amt);$('m3ds-code').value='';$('m3ds-err').textContent='';$('m3ds').classList.add('on');plog('El banco pide 3D Secure: el cliente confirma en la ventana de su banco.');return}
+  plog('Aprobada sin desafío (el banco consideró la operación de bajo riesgo).');setStep(1,'done');await charged();
+}
+async function confirm3ds(){if($('m3ds-code').value.trim()!=='123456'){$('m3ds-err').textContent='Código incorrecto. Intenta de nuevo.';return}$('m3ds').classList.remove('on');plog('3D Secure confirmado por el titular. La responsabilidad ante un desconocimiento del cargo pasa al banco emisor.');setStep(1,'done');await charged()}
+function cancel3ds(){$('m3ds').classList.remove('on');plog('El cliente canceló la verificación de su banco. No hay cobro.');audit('PAGO',`3D Secure cancelado · ${S.attempt.key}`);payBusy=false}
+async function charged(){
+  const a=S.attempt,q=a.q;await sleep(500);
+  const tx={id:rid('TX'),policy:null,amount:a.amount,date:now(),kind:a.freq==='mensual'?'cuota 1':'anual',status:'aprobado',key:a.key,client:q.client};
+  S.tx.push(tx);a.charged=tx;a.webhooks=1;setStep(2,'done');setStep(3,'now');
+  plog(`Cobro aprobado ${tx.id} por ${money(a.amount)}. Llegó el aviso del banco (1 de 1).`);
+  audit('PAGO APROBADO',`${q.client} ${money(a.amount)} · ${tx.id}`,`clave ${a.key}`);
+  $('btn-webhook').disabled=false;
+  await issue();
+}
+function replayWebhook(){const a=S.attempt;if(!a||!a.charged)return;a.webhooks++;plog(`El banco reenvió el mismo aviso (${a.webhooks} recibidos). Se reconoce por la clave ${a.key} y se ignora: sigue habiendo un solo cobro y una sola póliza.`,'');audit('PAGO',`Aviso duplicado del banco ignorado (${a.charged.id})`)}
+async function issue(){
+  const a=S.attempt,q=a.q,P=PRODUCTS[q.prod];
+  plog(`Solicitando emisión a ${INSURERS[q.ins]}…`);await sleep(900);
+  if($('sim-issue-fail').checked&&!a.retried){
+    setStep(3,'');plog(`${INSURERS[q.ins]} respondió con error. El pago ya está guardado, así que la operación queda como «pagada, emisión pendiente» y se reintenta sola; nadie vuelve a cobrar.`);
+    notify('Correo',q.mail,'emision_en_proceso',`Hola ${q.client.split(' ')[0]}, recibimos tu pago. La aseguradora está emitiendo tu póliza; te la enviamos en cuanto esté lista.`);
+    audit('EMISIÓN FALLIDA',`${INSURERS[q.ins]} no emitió para ${a.charged.id}; reintento programado`);
+    $('issued-card').style.display='block';$('issued').innerHTML=`<span class="pill warn">Pagada · emisión pendiente</span><p class="muted">Aparece en el panel como alerta para el operador. </p><button class="btn" onclick="retryIssue()">Reintentar ahora (en el sistema real es automático)</button>`;
+    return;
+  }
+  const n=24000+S.policies.length*7+Math.floor(Math.random()*6)+40;
+  const p={id:'POL-'+n,client:q.client,mail:q.mail,wa:q.wa,prod:q.prod,ins:q.ins,plan:q.plan,annual:q.annual,freq:a.freq,ver:q.ver,start:now(),status:'vigente',installments:[],card:'•••• '+$('p-card').value.slice(-4),quoteId:q.id,provRef:(q.ins==='norte'?'AN-':'AS-')+Math.floor(100000+Math.random()*899999)};
+  if(a.freq==='mensual'){for(let i=0;i<12;i++){const d=new Date(p.start);d.setMonth(d.getMonth()+i);p.installments.push({n:i+1,due:d,amount:a.amount,status:i===0?'pagada':'pendiente',tries:0,tx:i===0?a.charged.id:null})}}
+  else p.installments.push({n:1,due:p.start,amount:a.amount,status:'pagada',tries:0,tx:a.charged.id});
+  a.charged.policy=p.id;S.policies.push(p);
+  setStep(3,'done');setStep(4,'done');
+  plog(`${INSURERS[q.ins]} emitió la póliza (ref. ${p.provRef}). Número interno ${p.id}. PDF generado.`);
+  audit('EMISIÓN',`${p.id} para ${q.client} · ${INSURERS[q.ins]} ref ${p.provRef}`,`cobro ${a.charged.id} · tarifa v${q.ver}`);
+  notify('Correo',q.mail,'poliza_emitida',`Hola ${q.client.split(' ')[0]}, tu póliza ${p.id} ya está vigente. Adjuntamos el PDF y el comprobante de pago.`);
+  notify('WhatsApp',q.wa,'poliza_emitida_wa',`Tu póliza ${p.id} de ${P.name} está activa. Puedes descargarla en tu portal cuando quieras.`);
+  setStep(5,'done');
+  $('issued-card').style.display='block';
+  $('issued').innerHTML=`<span class="pill ok">Vigente</span> <b>${p.id}</b> · ${INSURERS[q.ins]} ref. ${p.provRef}<br><span class="muted">${P.name} · ${P.plans[q.plan].name} · ${a.freq==='mensual'?'12 cuotas de '+money(a.amount):'pago anual '+money(a.amount)}</span><div class="row" style="margin-top:8px"><button class="btn" onclick="pdf('${p.id}')">Descargar póliza PDF</button><button class="btn ghost" onclick="receipt('${p.id}')">Comprobante de pago PDF</button><button class="btn ghost" onclick="portalOf('${esc(q.client)}')">Ver portal del cliente</button></div>`;
+  payBusy=false;renderAll();
+}
+async function retryIssue(){S.attempt.retried=true;setStep(3,'now');await issue()}
+
+/* ---------- PDF ---------- */
+function docOrPrint(build,name){
+  if(window.jspdf){const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});build(d);d.save(name);return}
+  toast('No se pudo cargar el generador de PDF (sin conexión).');
+}
+function pdf(id){const p=S.policies.find(x=>x.id===id),P=PRODUCTS[p.prod];
+  audit('DOCUMENTO',`Descarga de póliza ${id}`);
+  docOrPrint(d=>{let y=20;d.setFontSize(16);d.text('Póliza de seguro',20,y);d.setFontSize(10);d.text(INSURERS[p.ins]+' · emitida vía plataforma (demo)',20,y+=7);
+    d.setDrawColor(200);d.line(20,y+=4,190,y);y+=8;
+    const kv=[['Número de póliza',p.id],['Referencia aseguradora',p.provRef||'AS-'+p.id.slice(4)],['Asegurado',p.client],['Producto',P.name],['Plan',P.plans[p.plan].name],['Vigencia',p.start.toLocaleDateString('es')+' al '+new Date(p.start.getTime()+365*864e5).toLocaleDateString('es')],['Prima anual',money(p.annual)],['Forma de pago',p.freq==='mensual'?'12 cuotas mensuales':'Pago anual'],['Tarifa aplicada','v'+p.ver+' · cotización '+p.quoteId]];
+    kv.forEach(([k,v])=>{d.setFont(undefined,'bold');d.text(k,20,y);d.setFont(undefined,'normal');d.text(String(v),75,y);y+=7});
+    y+=4;d.setFont(undefined,'bold');d.text('Coberturas',20,y);d.setFont(undefined,'normal');y+=7;
+    P.plans[p.plan].cov.forEach(c=>{d.text('• '+c,24,y);y+=6});
+    if(p.freq==='mensual'){y+=4;d.setFont(undefined,'bold');d.text('Calendario de cuotas',20,y);d.setFont(undefined,'normal');y+=6;
+      p.installments.forEach(i=>{d.text(`${i.n}. ${i.due.toLocaleDateString('es')}  ${money(i.amount)}  ${i.status}`,24,y);y+=5})}
+    d.setFontSize(8);d.setTextColor(120);d.text('Código de verificación: '+fnv(p.id+p.client+p.annual).toUpperCase()+' · Documento de demostración sin validez legal.',20,285)},id+'.pdf')}
+function receipt(id){const p=S.policies.find(x=>x.id===id);const paid=p.installments.filter(i=>i.status==='pagada');
+  audit('DOCUMENTO',`Descarga de comprobante ${id}`);
+  docOrPrint(d=>{let y=20;d.setFontSize(15);d.text('Comprobante de pago',20,y);d.setFontSize(10);y+=10;
+    [['Póliza',p.id],['Cliente',p.client],['Tarjeta',p.card]].forEach(([k,v])=>{d.text(k+': '+v,20,y);y+=6});y+=4;
+    paid.forEach(i=>{d.text(`${i.due.toLocaleDateString('es')}  ${p.freq==='mensual'?'Cuota '+i.n:'Pago anual'}  ${money(i.amount)}  ${i.tx||''}`,20,y);y+=6});
+    d.setFontSize(8);d.setTextColor(120);d.text('Documento de demostración.',20,285)},'comprobante-'+id+'.pdf')}
+
+/* ---------- portal ---------- */
+function portalOf(name){show('portal');$('portal-client').value=name;renderPortal()}
+function renderPortal(){
+  const names=[...new Set(S.policies.map(p=>p.client))];const cur=$('portal-client').value||names[0];
+  $('portal-client').innerHTML=names.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+  $('portal-who').textContent=cur;
+  const ps=S.policies.filter(p=>p.client===cur);
+  $('portal').innerHTML=ps.map(p=>{const P=PRODUCTS[p.prod];const next=p.installments.find(i=>i.status!=='pagada');
+    return `<div class="card" style="background:var(--bg)"><div class="row" style="justify-content:space-between"><div style="flex:2"><b>${p.id}</b> · ${P.name} · ${P.plans[p.plan].name}<br><span class="muted">${INSURERS[p.ins]} · desde ${p.start.toLocaleDateString('es')} · tarjeta ${p.card}</span></div><div style="flex:0">${statusPill(p.status)}</div></div>
+    ${next?`<div class="explain ${next.status==='rechazada'?'bad':''}">Próxima cuota: ${money(next.amount)} el ${next.due.toLocaleDateString('es')} ${next.status==='rechazada'?'· <b>rechazada, se reintenta el '+next.retry.toLocaleDateString('es')+'</b>':''}</div>`:''}
+    <div class="tablewrap"><table><tr><th>Pago</th><th>Fecha</th><th>Monto</th><th>Estado</th></tr>${p.installments.filter(i=>i.status!=='pendiente').map(i=>`<tr><td>${p.freq==='mensual'?'Cuota '+i.n:'Anual'}</td><td>${i.due.toLocaleDateString('es')}</td><td>${money(i.amount)}</td><td>${statusPill(i.status)}</td></tr>`).join('')}</table></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" onclick="pdf('${p.id}')">Póliza PDF</button><button class="btn sm ghost" onclick="receipt('${p.id}')">Comprobantes</button>${p.freq==='mensual'?`<button class="btn sm ghost" onclick="changeCard('${p.id}')">Cambiar tarjeta</button>`:''}<button class="btn sm ghost" onclick="askCancel('${p.id}')" ${p.status!=='vigente'&&p.status!=='en mora'?'disabled':''}>Pedir cancelación</button></div></div>`}).join('');
+}
+function statusPill(s){const c={vigente:'ok',pagada:'ok',aprobado:'ok','en mora':'bad',rechazada:'bad','cancelación pedida':'warn',cancelada:'',pendiente:''}[s];return `<span class="pill ${c===undefined?'':c}">${s}</span>`}
+function changeCard(id){const p=S.policies.find(x=>x.id===id);p.card='•••• 5556';const r=p.installments.find(i=>i.status==='rechazada');
+  audit('CLIENTE',`${p.client} cambió la tarjeta de ${id} (verificada con 3D Secure)`);
+  if(r){r.status='pagada';const t={id:rid('TX'),policy:id,amount:r.amount,date:now(),kind:'cuota '+r.n+' (reintento)',status:'aprobado'};S.tx.push(t);r.tx=t.id;p.status='vigente';audit('PAGO APROBADO',`Cuota ${r.n} de ${id} cobrada con la nueva tarjeta ${money(r.amount)}`);notify('WhatsApp',p.wa,'cuota_regularizada',`Listo, ${p.client.split(' ')[0]}: cobramos la cuota ${r.n} con tu nueva tarjeta. Tu póliza sigue al día.`)}
+  toast('Tarjeta actualizada.');renderAll()}
+function askCancel(id){const p=S.policies.find(x=>x.id===id);p.status='cancelación pedida';audit('CLIENTE',`${p.client} pidió cancelar ${id}`);notify('Correo',p.mail,'cancelacion_recibida',`Recibimos tu pedido de cancelación de ${id}. Finanzas lo revisa y te confirma el monto a devolver, si corresponde.`);toast('Pedido enviado a Finanzas.');renderAll()}
+
+/* ---------- admin: tarifas ---------- */
+function renderTariffs(){const k=$('t-prod').value,P=PRODUCTS[k];
+  $('t-ver').innerHTML=`Versión vigente: <b>v${P.ver}</b>`;
+  const ed=can('tarifas')?'':'disabled';
+  let h=`<table><tr><th>Plan</th><th>${INSURERS.norte} · base</th><th>% del valor</th><th>${INSURERS.sur} · base</th><th>% del valor</th></tr>`;
+  Object.entries(P.plans).forEach(([pk,pl])=>{h+=`<tr><td>${pl.name}</td>${['norte','sur'].map(i=>`<td><input ${ed} data-i="${i}" data-p="${pk}" data-f="base" value="${P.tariff[i][pk].base}"></td><td><input ${ed} data-i="${i}" data-p="${pk}" data-f="pct" value="${P.tariff[i][pk].pct}"></td>`).join('')}</tr>`});
+  h+='</table><h3>Factores</h3><table><tr>'+Object.keys(P.factors).map(f=>`<th>${f}</th>`).join('')+'</tr><tr>'+Object.entries(P.factors).map(([f,v])=>`<td><input ${ed} data-fac="${f}" value="${v}"></td>`).join('')+'</tr></table>';
+  $('t-table').innerHTML=h;$('t-rules').textContent=P.rules;
+  $('btn-save-t').disabled=false;
+  $('t-hist').innerHTML=P.hist.slice().reverse().map(x=>`<div><b>v${x.v}</b> · ${x.t} · ${esc(x.who)}<br>${x.diff||esc(x.note)}</div>`).join('');
+}
+function saveTariffs(){if(!guard('tarifas','guardar tarifas de '+PRODUCTS[$('t-prod').value].name))return;
+  const k=$('t-prod').value,P=PRODUCTS[k];const nt=JSON.parse(JSON.stringify(P.tariff)),nf={...P.factors};const changes=[];
+  $('t-table').querySelectorAll('input[data-i]').forEach(e=>{const v=parseFloat(String(e.value).replace(',','.'));if(isNaN(v)||v<0){changes.err=true;return}const o=nt[e.dataset.i][e.dataset.p][e.dataset.f];if(o!==v){changes.push(`${INSURERS[e.dataset.i]} · ${P.plans[e.dataset.p].name} · ${e.dataset.f}: <span class="diff-del">${o}</span> → <span class="diff-add">${v}</span>`);nt[e.dataset.i][e.dataset.p][e.dataset.f]=v}});
+  $('t-table').querySelectorAll('input[data-fac]').forEach(e=>{const v=parseFloat(String(e.value).replace(',','.'));if(isNaN(v)||v<=0){changes.err=true;return}if(nf[e.dataset.fac]!==v){changes.push(`Factor ${e.dataset.fac}: <span class="diff-del">${nf[e.dataset.fac]}</span> → <span class="diff-add">${v}</span>`);nf[e.dataset.fac]=v}});
+  if(changes.err){toast('Hay un valor inválido. No se guardó nada.');return}
+  if(!changes.length){toast('No hay cambios.');return}
+  // impacto: recotiza un caso de referencia
+  const ref=k==='auto'?{edad:34,anio:2019,valor:18000,uso:'particular'}:{inm:95000,cont:15000,zona:'B'};const pl=Object.keys(P.plans)[1];
+  const before=calc(k,'norte',pl,ref).annual,after=calc(k,'norte',pl,ref,nt,nf).annual;
+  P.tariff=nt;P.factors=nf;P.ver++;const diff=changes.join('<br>')+`<br><span class="muted">Caso de referencia (${INSURERS.norte}, ${P.plans[pl].name}): ${money(before)} → ${money(after)}</span>`;
+  P.hist.push({v:P.ver,t:ts(),who:ROLES[role],diff});
+  audit('TARIFA',`${P.name} pasa a v${P.ver} (${changes.length} cambio/s)`,changes.map(c=>c.replace(/<[^>]+>/g,'')).join(' · '));
+  toast(`Guardado como v${P.ver}. Las cotizaciones vigentes mantienen su precio.`);renderTariffs();
+}
+
+/* ---------- admin: pólizas, cobros ---------- */
+function renderPolicies(){$('pol-table').innerHTML=`<table><tr><th>Póliza</th><th>Cliente</th><th>Producto</th><th>Aseguradora</th><th>Prima</th><th>Pago</th><th>Estado</th><th></th></tr>${S.policies.map(p=>`<tr><td class="mono">${p.id}</td><td>${esc(p.client)}</td><td>${PRODUCTS[p.prod].name}<br><span class="muted">${PRODUCTS[p.prod].plans[p.plan].name} · v${p.ver}</span></td><td>${INSURERS[p.ins]}</td><td>${money(p.annual)}</td><td>${p.freq}</td><td>${statusPill(p.status)}</td><td><button class="btn sm ghost" onclick="resend('${p.id}')">Reenviar PDF</button>${p.status==='cancelación pedida'?` <button class="btn sm" onclick="approveCancel('${p.id}')">Aprobar cancelación</button>`:''}</td></tr>`).join('')}</table>`}
+function resend(id){if(!guard('reenviar','reenviar documentos de '+id))return;const p=S.policies.find(x=>x.id===id);notify('Correo',p.mail,'poliza_reenvio',`Te reenviamos tu póliza ${id} en PDF.`);audit('DOCUMENTO',`Reenvío de póliza ${id} a ${p.mail}`);toast('Póliza reenviada.')}
+function approveCancel(id){if(!guard('reembolso','aprobar la cancelación de '+id))return;const p=S.policies.find(x=>x.id===id);const paid=p.installments.filter(i=>i.status==='pagada').reduce((a,i)=>a+i.amount,0);const used=(now()-p.start)/(365*864e5)*p.annual*(p.freq==='mensual'?1.05:1);const refund=Math.max(0,Math.round((paid-used)*100)/100);
+  p.status='cancelada';p.installments.forEach(i=>{if(i.status==='pendiente'||i.status==='rechazada')i.status='cancelada'});
+  if(refund>0)S.tx.push({id:rid('RF'),policy:id,amount:-refund,date:now(),kind:'reembolso',status:'aprobado'});
+  audit('CANCELACIÓN',`${id} cancelada · reembolso ${money(refund)}`,`pagado ${money(paid)} · consumido ${money(used)} (prorrata)`);
+  notify('Correo',p.mail,'cancelacion_confirmada',`Tu póliza ${id} fue cancelada. ${refund>0?'Devolvemos '+money(refund)+' a tu tarjeta.':'No queda saldo a devolver.'}`);renderAll()}
+function renderRecur(){const rows=[];S.policies.filter(p=>p.freq==='mensual').forEach(p=>p.installments.forEach(i=>{if(i.status!=='pagada'&&i.status!=='cancelada'&&i.due<=new Date(now().getTime()+40*864e5))rows.push({p,i})}));
+  $('recur-table').innerHTML=`<table><tr><th>Póliza</th><th>Cliente</th><th>Cuota</th><th>Vence</th><th>Monto</th><th>Intentos</th><th>Estado</th></tr>${rows.map(({p,i})=>`<tr><td class="mono">${p.id}</td><td>${esc(p.client)}</td><td>${i.n}/12</td><td>${i.due.toLocaleDateString('es')}</td><td>${money(i.amount)}</td><td>${i.tries}</td><td>${statusPill(i.status)}${i.retry?`<br><span class="muted">reintento ${i.retry.toLocaleDateString('es')}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Sin cuotas próximas.</td></tr>'}</table>`}
+async function runRecurring(){if(!guard('cobros','ejecutar cobros recurrentes'))return;
+  const due=[];S.policies.filter(p=>p.freq==='mensual'&&(p.status==='vigente'||p.status==='en mora')).forEach(p=>{const i=p.installments.find(x=>(x.status==='pendiente'||x.status==='rechazada')&&x.due<=now());if(i)due.push({p,i})});
+  if(!due.length){toast('No hay cuotas que venzan hoy.');return}
+  $('btn-run-recur').disabled=true;
+  for(const {p,i} of due){await sleep(400);i.tries++;
+    const fail=$('sim-recur-fail').checked&&p.client==='Laura Méndez';
+    if(fail){i.status='rechazada';i.retry=new Date(now().getTime()+(i.tries===1?3:7)*864e5);if(i.tries>=3)p.status='en mora';
+      audit('COBRO RECHAZADO',`${p.id} cuota ${i.n} ${money(i.amount)} · intento ${i.tries}`);
+      notify('WhatsApp',p.wa,'cuota_rechazada',`Hola ${p.client.split(' ')[0]}, no pudimos cobrar la cuota ${i.n} de tu póliza ${p.id}. Reintentamos el ${i.retry.toLocaleDateString('es')}. Si cambiaste de tarjeta, actualízala en tu portal.`);
+      notify('Correo',p.mail,'cuota_rechazada',`No pudimos cobrar ${money(i.amount)} de la cuota ${i.n}. Puedes actualizar tu tarjeta desde tu portal.`);
+    }else{i.status='pagada';const t={id:rid('TX'),policy:p.id,amount:i.amount,date:now(),kind:'cuota '+i.n,status:'aprobado'};S.tx.push(t);i.tx=t.id;i.retry=null;
+      audit('PAGO APROBADO',`Cuota ${i.n} de ${p.id} ${money(i.amount)} (cobro recurrente)`);
+      notify('Correo',p.mail,'cuota_cobrada',`Cobramos la cuota ${i.n} de ${p.id} por ${money(i.amount)}. Tu comprobante está en tu portal.`)}
+    renderRecur()}
+  $('btn-run-recur').disabled=false;renderAll()}
+
+/* ---------- conciliación ---------- */
+function importSettlement(){if(!guard('conciliar','importar liquidaciones'))return;
+  S.settlement={};S.policies.forEach((p,k)=>{const paid=p.installments.filter(i=>i.status==='pagada');if(!paid.length)return;
+    let amt=paid.reduce((a,i)=>a+i.amount,0);if(k===1)amt=Math.round((amt-12.4)*100)/100; // diferencia típica
+    if(p.id==='POL-24031')return; // la aseguradora todavía no la reporta
+    S.settlement[p.id]={ref:p.provRef||(p.ins==='norte'?'AN-':'AS-')+p.id.slice(4)+'7',amt}});
+  audit('CONCILIACIÓN',`Liquidación importada: ${Object.keys(S.settlement).length} pólizas reportadas por las aseguradoras`);renderConc()}
+function concRows(){const rows=[];
+  S.policies.forEach(p=>{const tx=S.tx.filter(t=>t.policy===p.id);const gw=Math.round(tx.reduce((a,t)=>a+t.amount,0)*100)/100;const plat=Math.round(p.installments.filter(i=>i.status==='pagada').reduce((a,i)=>a+i.amount,0)*100)/100-Math.round(Math.max(0,-tx.filter(t=>t.amount<0).reduce((a,t)=>a+t.amount,0))*100)/100;
+    const st=S.settlement?S.settlement[p.id]:undefined;let state,cls,why;
+    if(Math.abs(gw-plat)>0.01){state='Diferencia';cls='bad';why='La pasarela y la plataforma no coinciden'}
+    else if(!S.settlement){state='Falta liquidación';cls='';why='Importa la liquidación para cerrar'}
+    else if(!st){state='No reportada';cls='warn';why='La aseguradora aún no reporta esta póliza: reclamar en su próxima liquidación'}
+    else if(Math.abs(st.amt-gw)>0.01){state='Diferencia';cls='bad';why=`La aseguradora liquida ${money(st.amt)}, la pasarela cobró ${money(gw)} (${money(gw-st.amt)})`}
+    else{state='Conciliada';cls='ok';why=''}
+    rows.push({ref:p.id,client:p.client,gw,plat,ins:st?money(st.amt):'—',state,cls,why})});
+  S.tx.filter(t=>t.orphan).forEach(t=>rows.push(t.refunded?{ref:t.id,client:t.client||'—',gw:0,plat:0,ins:'—',state:'Reembolsado',cls:'ok',why:`Cobro sin póliza devuelto (${t.refunded})`}:{ref:t.id,client:t.client||'—',gw:t.amount,plat:0,ins:'—',state:'Cobro sin póliza',cls:'bad',why:'El banco aprobó pero no hay póliza: emitir o reembolsar',orphan:t.id}));
+  return rows}
+function renderConc(){if(!can('conciliar')&&!can('polizas_ver')){$('conc-table').innerHTML='';return}const rows=concRows();
+  $('conc-table').innerHTML=`<table><tr><th>Referencia</th><th>Cliente</th><th>Pasarela</th><th>Plataforma</th><th>Aseguradora</th><th>Estado</th><th></th></tr>${rows.map(r=>`<tr><td class="mono">${r.ref}</td><td>${esc(r.client)}</td><td>${money(r.gw)}</td><td>${money(r.plat)}</td><td>${r.ins}</td><td><span class="pill ${r.cls}">${r.state}</span>${r.why?`<br><span class="muted">${r.why}</span>`:''}</td><td>${r.orphan?`<button class="btn sm" onclick="refundOrphan('${r.orphan}')">Reembolsar</button>`:''}</td></tr>`).join('')}</table>`}
+function refundOrphan(id){if(!guard('reembolso','reembolsar el cobro '+id))return;const t=S.tx.find(x=>x.id===id);const rf={id:rid('RF'),policy:null,refundOf:id,amount:-t.amount,date:now(),kind:'reembolso',status:'aprobado'};S.tx.push(rf);t.refunded=rf.id;
+  audit('REEMBOLSO',`Cobro sin póliza ${id} devuelto ${money(t.amount)} a ${t.client}`);notify('Correo','mario@example.com','reembolso',`Devolvimos ${money(t.amount)} a tu tarjeta: el pago se aprobó pero la contratación no se completó.`);renderAll()}
+function exportCSV(){const rows=concRows();const csv='referencia;cliente;pasarela;plataforma;aseguradora;estado;detalle\n'+rows.map(r=>[r.ref,r.client,r.gw,r.plat,r.ins,r.state,r.why].join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='conciliacion.csv';a.click();audit('CONCILIACIÓN','Exportación CSV')}
+
+/* ---------- KPIs, permisos ---------- */
+function renderKpis(){const vig=S.policies.filter(p=>p.status==='vigente').length;const cobr=S.tx.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0);const mora=S.policies.filter(p=>p.status==='en mora'||p.installments.some(i=>i.status==='rechazada')).length;const issues=concRows().filter(r=>r.cls==='bad').length;const conv=S.runs?Math.min(100,Math.round(S.policies.filter(p=>S.quotes.some(q=>q.id===p.quoteId)).length/S.runs*100)):0;
+  $('kpis').innerHTML=[[vig,'Pólizas vigentes'],[money(cobr),'Cobrado total'],[S.quotes.length,'Ofertas cotizadas'],[conv+'%','Cotizaciones que terminan en póliza'],[mora,'Con cuota rechazada o en mora'],[issues,'Diferencias por conciliar']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('')}
+function renderPerm(){$('perm-table').innerHTML=`<table><tr><th>Permiso</th>${Object.values(ROLES).map(r=>`<th>${r}</th>`).join('')}</tr>${PERMS.map(p=>`<tr><td>${p[1]}</td>${Object.keys(ROLES).map(r=>`<td>${p[2].includes(r)?'<span class="pill ok">sí</span>':'<span class="pill">no</span>'}</td>`).join('')}</tr>`).join('')}</table><p class="muted">Rol actual: <b>${ROLES[role]}</b>.</p>`}
+
+/* ---------- navegación ---------- */
+function show(t){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));if(t==='portal')renderPortal();if(t==='admin')renderAll();window.scrollTo(0,0)}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+document.querySelectorAll('#subnav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#subnav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.sub-tab').forEach(s=>s.classList.toggle('on',s.id==='s-'+b.dataset.s))});
+function renderAll(){renderKpis();renderTariffs();renderPolicies();renderRecur();renderConc();renderNotif();renderAudit();renderPerm();if($('t-portal').classList.contains('on'))renderPortal()}
+
+/* init */
+$('q-prod').innerHTML=Object.entries(PRODUCTS).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+$('t-prod').innerHTML=$('q-prod').innerHTML;
+renderQuoteFields();seed();renderAll();renderPortal();
+</script>
+</body>
+</html>
