@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Financeiro Automático Motos</title>
+<meta name="description" content="Demonstração com dados fictícios: venda no Autoconf vira lançamentos na Conta Azul e cobranças no Asaas, com baixa automática, conciliação, idempotência e renovação de token.">
+<style>
+:root{
+  --bg:#f5f6f8;--card:#ffffff;--ink:#1b1f27;--muted:#5d6472;--line:#e2e5ea;
+  --brand:#1f5fd6;--brand-soft:#e7efff;--ok:#16794a;--ok-soft:#e3f5ec;
+  --warn:#a35d00;--warn-soft:#fff1dc;--bad:#b42323;--bad-soft:#fde8e8;
+  --skip:#6b4fbf;--skip-soft:#efeaff;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12151b;--card:#1b1f27;--ink:#e8eaee;--muted:#9aa2b1;--line:#2c323d;
+  --brand:#6d9bff;--brand-soft:#1d2a45;--ok:#4fcf8e;--ok-soft:#163326;
+  --warn:#f0ad4e;--warn-soft:#3a2c14;--bad:#ff7b7b;--bad-soft:#3d1c1c;--skip:#b39dff;--skip-soft:#2a2342;}}
+:root[data-theme="dark"]{
+  --bg:#12151b;--card:#1b1f27;--ink:#e8eaee;--muted:#9aa2b1;--line:#2c323d;
+  --brand:#6d9bff;--brand-soft:#1d2a45;--ok:#4fcf8e;--ok-soft:#163326;
+  --warn:#f0ad4e;--warn-soft:#3a2c14;--bad:#ff7b7b;--bad-soft:#3d1c1c;--skip:#b39dff;--skip-soft:#2a2342;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:18px 16px 8px;max-width:1280px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--warn-soft);color:var(--warn);margin-left:6px;vertical-align:middle}
+main{max-width:1280px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:300px 1fr;gap:14px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 10px}
+.step{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px}
+.step b{display:block;font-size:13px}
+.step small{color:var(--muted);display:block;margin:2px 0 8px}
+button{font:inherit;font-size:13px;border:1px solid var(--brand);background:var(--brand);color:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;margin:2px 4px 2px 0}
+button.ghost{background:transparent;color:var(--brand)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.tests button{border-color:var(--skip);background:transparent;color:var(--skip)}
+.token{font-family:var(--mono);font-size:12px;background:var(--bg);border-radius:6px;padding:8px;margin-top:8px;word-break:break-all}
+.right{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.tabs button{background:transparent;color:var(--muted);border-color:var(--line)}
+.tabs button.on{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{font-size:11px;padding:2px 7px;border-radius:99px;display:inline-block}
+.p-ok{background:var(--ok-soft);color:var(--ok)}.p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-bad{background:var(--bad-soft);color:var(--bad)}.p-info{background:var(--brand-soft);color:var(--brand)}
+.p-skip{background:var(--skip-soft);color:var(--skip)}
+.empty{color:var(--muted);padding:14px 0}
+.log{max-height:430px;overflow:auto;font-size:13px}
+.run{border-left:3px solid var(--brand);padding:6px 10px;margin-bottom:10px}
+.run.dup{border-color:var(--skip)}.run.err{border-color:var(--warn)}
+.run h3{font-size:13px;margin:0 0 4px}
+.run .key{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.node{display:flex;gap:6px;align-items:flex-start;margin:3px 0}
+.node .ic{width:16px;flex:none;text-align:center}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+@media (max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--bg);border-radius:8px;padding:8px 10px}
+.kpi span{display:block;color:var(--muted);font-size:11px}
+.kpi strong{font-size:16px;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+footer{max-width:1280px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Financeiro automático de loja de motos <span class="badge">dados fictícios</span></h1>
+  <p class="sub">Clique nos eventos na ordem, como aconteceriam no dia a dia. Cada evento mostra o que a automação faz na Conta Azul, no Asaas, no banco e de volta no Autoconf. Os testes à esquerda mostram o que acontece quando algo dá errado.</p>
+</header>
+<main>
+  <section class="card" aria-label="Eventos">
+    <h2>Eventos do dia</h2>
+    <div class="step"><b>1. Venda concluída no Autoconf</b><small>QTX-4B21 · Honda CG 160 · entrada Pix + financiamento + 6 parcelas próprias + taxas</small><button id="b1">Disparar venda</button></div>
+    <div class="step"><b>2. Troca e compra de CPF</b><small>Moto recebida na troca e moto comprada de pessoa física</small><button id="b2a" disabled>Receber troca</button><button id="b2b">Comprar de CPF</button></div>
+    <div class="step"><b>3. Custo lançado no veículo</b><small>Peça e serviço lançados na moto comprada</small><button id="b3" disabled>Lançar custo</button></div>
+    <div class="step"><b>4. Liquidação no Asaas</b><small>Parcela 1 paga com 5 dias de atraso; depois o repasse cai no banco</small><button id="b4a" disabled>Pagar parcela 1</button><button id="b4b" disabled>Transferência ao banco</button></div>
+    <div class="step"><b>5. Situação de volta ao Autoconf</b><small>Vencimento e cancelamento também voltam para a ficha</small><button id="b5a" disabled>Parcela 2 venceu</button><button id="b5b" disabled>Cancelar parcela 6</button></div>
+    <h2 style="margin-top:14px">Testes de segurança</h2>
+    <div class="tests">
+      <button id="t1" disabled>Reenviar o último aviso</button>
+      <button id="t2">Expirar o acesso à Conta Azul</button>
+      <button id="t3" disabled>Conta Azul fora do ar no meio da venda</button>
+    </div>
+    <div class="token" id="tok"></div>
+    <p class="note"><button class="ghost" id="reset">Recomeçar</button></p>
+  </section>
+
+  <div class="right">
+    <section class="card">
+      <h2>Resultado</h2>
+      <div class="kpis" id="kpis"></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="tablewrap" id="view"></div>
+    </section>
+    <section class="card">
+      <h2>Registro de execuções</h2>
+      <div class="log" id="log"><p class="empty">Nenhum evento ainda. Comece pela venda.</p></div>
+    </section>
+  </div>
+</main>
+<footer>Demonstração ilustrativa: nomes, placas, CPFs, valores, juros e tarifas são de exemplo. Na implementação real, as regras (contas, categorias, juros, multa, régua) são as da loja e os testes são feitos com lançamentos reais validados.</footer>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const today=new Date(2026,10,28);
+const d=(days)=>{const x=new Date(today);x.setDate(x.getDate()+days);return x.toLocaleDateString('pt-BR');};
+const now=()=>new Date().toLocaleTimeString('pt-BR');
+let S;
+function init(){
+  S={keys:{},runs:[],clientes:[],cc:[],receber:[],pagar:[],baixas:[],asaas:[],banco:[],ficha:[],
+     token:{n:1,exp:3600},tokenExpired:false,failNext:false,last:null,done:{}};
+  tab='receber';render();
+}
+let tab='receber';
+
+/* ---------- helpers ---------- */
+function newRun(title,key){
+  const r={title,key,nodes:[],cls:''};S.runs.unshift(r);return r;
+}
+function node(r,ic,txt){r.nodes.push({ic,txt});}
+function once(key){ // idempotency check per item
+  if(S.keys[key])return false;S.keys[key]=now();return true;
+}
+function callCA(r,what){ // every Conta Azul call goes through token + retry
+  if(S.tokenExpired){
+    node(r,'⚠','Conta Azul respondeu 401 (acesso expirado) ao '+what);
+    S.token.n++;S.token.exp=3600;S.tokenExpired=false;
+    node(r,'↻','Acesso renovado automaticamente com o token de renovação; novo token guardado');
+    node(r,'↻','Repetida a mesma chamada: '+what);
+  }
+  if(S.failNext){
+    S.failNext=false;
+    node(r,'⚠','Conta Azul indisponível (503) ao '+what+'. Itens já gravados ficam como estão');
+    node(r,'⏱','Nova tentativa em 30 s, depois 2 min, 10 min. Se falhar 3 vezes, aviso no WhatsApp/e-mail do financeiro');
+    node(r,'↻','2ª tentativa ok: só os itens que faltavam foram criados (cada item tem sua chave)');
+    r.cls='err';
+  }
+}
+
+/* ---------- flows ---------- */
+function venda(){
+  const key='autoconf:venda:48213';
+  const r=newRun('Venda concluída no Autoconf · pedido 48213',key);
+  if(!once(key)){dup(r,key);return;}
+  callCA(r,'cadastrar o cliente');
+  if(once('ca:cliente:cpf-***.482.713-**')){
+    S.clientes.push({nome:'Marcos A. Ribeiro',doc:'***.482.713-**',tipo:'Cliente',origem:'Venda 48213'});
+    node(r,'✓','Cliente cadastrado na Conta Azul (procurado antes pelo CPF para não duplicar)');
+  }
+  addCC(r,'QTX-4B21 - Honda CG 160','Venda 48213');
+  const items=[
+    ['Pix entrada (Itaú)','Venda de veículo',4000,d(0),'Recebido'],
+    ['Repasse financiamento (banco)','Venda de veículo',9000,d(15),'A receber'],
+    ['Taxas cobradas: DETRAN','Reembolso / serviço',350,d(0),'Recebido'],
+    ['Taxas cobradas: cartório','Reembolso / serviço',120,d(0),'Recebido'],
+    ['Taxas cobradas: placa','Reembolso / serviço',230,d(0),'Recebido'],
+  ];
+  if(S.failNext){callCA(r,'lançar contas a receber');}
+  items.forEach((it,i)=>{
+    if(once('ca:receber:48213:'+i)) S.receber.push({desc:it[0],cat:it[1],cc:'QTX-4B21',valor:it[2],venc:it[3],st:it[4]});
+  });
+  node(r,'✓','5 contas a receber no centro de custo QTX-4B21 (entrada, repasse e 3 taxas separadas como reembolso)');
+  for(let p=1;p<=6;p++){
+    if(once('asaas:parcela:48213:'+p)){
+      const id='pay_'+(70120+p);
+      S.asaas.push({id,parc:p+'/6',valor:800,venc:d(30*p-25),st:'Pendente',juros:0,tarifa:0});
+      S.receber.push({desc:'Parcela própria '+p+'/6 (Asaas '+id+')',cat:'Venda de veículo',cc:'QTX-4B21',valor:800,venc:d(30*p-25),st:'A receber'});
+      S.ficha.push({placa:'QTX-4B21',parc:p+'/6',venc:d(30*p-25),st:'Em aberto'});
+    }
+  }
+  node(r,'✓','6 boletos com Pix criados no Asaas com multa 2% e juros 1% ao mês, régua de aviso no WhatsApp ligada');
+  node(r,'✓','6 parcelas espelhadas na Conta Azul, cada uma com o código do Asaas para a baixa automática');
+  node(r,'✓','Ficha do cliente no Autoconf atualizada com as 6 parcelas');
+  S.done.venda=true;S.last=venda;
+}
+function addCC(r,nome,orig){
+  if(once('ca:cc:'+nome.split(' ')[0])){S.cc.push({nome,orig});node(r,'✓','Centro de custo criado: '+nome);}
+}
+function troca(){
+  const key='autoconf:troca:48213';
+  const r=newRun('Moto recebida na troca · pedido 48213',key);
+  if(!once(key)){dup(r,key);return;}
+  callCA(r,'criar o centro de custo da moto recebida');
+  addCC(r,'PZK-2E58 - Honda Biz 125','Troca na venda 48213');
+  S.receber.push({desc:'Troca: Honda Biz 125 PZK-2E58 abatida da venda',cat:'Permuta de veículo',cc:'QTX-4B21',valor:5000,venc:d(0),st:'Quitado por permuta'});
+  S.pagar.push({desc:'Entrada em estoque por permuta (Marcos A. Ribeiro)',cat:'Compra de veículo (permuta)',cc:'PZK-2E58',valor:5000,venc:d(0),st:'Quitado por permuta'});
+  node(r,'✓','Permuta lançada nos dois lados: abate R$ 5.000 da venda e entra como custo da PZK-2E58, sem dinheiro passando pelo caixa');
+  S.done.troca=true;S.last=troca;
+}
+function compra(){
+  const key='autoconf:compra:9917';
+  const r=newRun('Compra de moto de pessoa física · compra 9917',key);
+  if(!once(key)){dup(r,key);return;}
+  callCA(r,'cadastrar o vendedor');
+  if(once('ca:fornecedor:cpf-***.115.904-**')){
+    S.clientes.push({nome:'João P. Silva',doc:'***.115.904-**',tipo:'Fornecedor (CPF)',origem:'Compra 9917'});
+    node(r,'✓','Vendedor cadastrado como fornecedor pelo CPF');
+  }
+  addCC(r,'RTB-9F12 - Yamaha Factor 150','Compra 9917');
+  S.pagar.push({desc:'Compra Yamaha Factor 150 RTB-9F12 (João P. Silva)',cat:'Compra de veículo',cc:'RTB-9F12',valor:7500,venc:d(1),st:'A pagar'});
+  node(r,'✓','Conta a pagar de R$ 7.500 no CPF do vendedor, no centro de custo RTB-9F12');
+  S.done.compra=true;S.last=compra;
+}
+function custo(){
+  const key='autoconf:despesa:5530';
+  const r=newRun('Custos lançados no veículo RTB-9F12',key);
+  if(!once(key)){dup(r,key);return;}
+  callCA(r,'lançar contas a pagar');
+  S.pagar.push({desc:'Pneu traseiro (Auto Peças Exemplo)',cat:'Peças',cc:'RTB-9F12',valor:280,venc:d(10),st:'A pagar'});
+  S.pagar.push({desc:'Revisão e lavagem',cat:'Serviços no veículo',cc:'RTB-9F12',valor:190,venc:d(5),st:'A pagar'});
+  node(r,'✓','2 contas a pagar no centro de custo RTB-9F12: o custo real da moto já aparece antes da venda');
+  S.done.custo=true;S.last=custo;
+}
+function pagar1(){
+  const key='asaas:pay_70121:PAYMENT_RECEIVED';
+  const r=newRun('Asaas: parcela 1/6 paga com 5 dias de atraso',key);
+  if(!once(key)){dup(r,key);return;}
+  const a=S.asaas[0];const multa=16,juros=1.33,tarifa=1.99;
+  a.st='Pago';a.juros=multa+juros;a.tarifa=tarifa;
+  callCA(r,'dar baixa na parcela');
+  const cr=S.receber.find(x=>x.desc.includes('pay_70121'));cr.st='Recebido';
+  S.baixas.push({ref:'Parcela 1/6 QTX-4B21',principal:800,juros:multa+juros,tarifa,liquido:800+multa+juros-tarifa});
+  node(r,'✓','Baixa na Conta Azul: R$ 800,00 da parcela + R$ 17,33 de multa/juros como receita financeira');
+  node(r,'✓','Tarifa do Asaas R$ 1,99 lançada como despesa bancária, não descontada da venda');
+  S.ficha[0].st='Paga';
+  node(r,'✓','Ficha no Autoconf: parcela 1/6 marcada como paga');
+  S.done.pago=true;S.last=pagar1;
+}
+function transf(){
+  const key='asaas:transfer:tr_3381';
+  const r=newRun('Asaas transferiu o saldo para o banco',key);
+  if(!once(key)){dup(r,key);return;}
+  const v=S.baixas.reduce((s,b)=>s+b.liquido,0);
+  S.banco.push({data:d(1),hist:'TED ASAAS PAGAMENTOS',valor:v,match:'Parcela 1/6 QTX-4B21 (líquido)',st:'Conciliado'});
+  node(r,'✓','Transferência de '+brl(v)+' lançada como transferência Asaas → banco na Conta Azul');
+  node(r,'✓','Extrato do banco conciliado: valor igual à soma dos líquidos das baixas do período');
+  S.done.transf=true;S.last=transf;
+}
+function venceu(){
+  const key='asaas:pay_70122:PAYMENT_OVERDUE';
+  const r=newRun('Asaas: parcela 2/6 venceu sem pagamento',key);
+  if(!once(key)){dup(r,key);return;}
+  S.asaas[1].st='Vencido';S.ficha[1].st='Atrasada';
+  node(r,'✓','Ficha no Autoconf: parcela 2/6 marcada como atrasada (o vendedor vê antes de ligar para o cliente)');
+  node(r,'i','Régua do Asaas segue enviando o lembrete no WhatsApp; juros passam a correr sozinhos');
+  S.done.venceu=true;S.last=venceu;
+}
+function cancela(){
+  const key='asaas:pay_70126:PAYMENT_DELETED';
+  const r=newRun('Asaas: parcela 6/6 cancelada (acordo de quitação)',key);
+  if(!once(key)){dup(r,key);return;}
+  S.asaas[5].st='Cancelado';S.ficha[5].st='Cancelada';
+  const cr=S.receber.find(x=>x.desc.includes('pay_70126'));cr.st='Cancelado';
+  callCA(r,'cancelar a conta a receber');
+  node(r,'✓','Conta a receber da parcela 6/6 cancelada na Conta Azul (o previsto de caixa não fica inflado)');
+  node(r,'✓','Ficha no Autoconf: parcela 6/6 cancelada');
+  S.done.cancela=true;S.last=cancela;
+}
+function dup(r,key){
+  r.cls='dup';
+  node(r,'⊘','Aviso repetido: esta chave já foi processada às '+S.keys[key]+'. Nada foi criado de novo.');
+}
+
+/* ---------- render ---------- */
+const TABS=[['receber','Contas a receber'],['pagar','Contas a pagar'],['cc','Centros de custo'],['clientes','Clientes e fornecedores'],['asaas','Asaas'],['baixas','Baixas'],['banco','Banco'],['ficha','Ficha no Autoconf'],['keys','Chaves processadas']];
+function pill(st){
+  const m={'Recebido':'ok','Pago':'ok','Paga':'ok','Conciliado':'ok','Quitado por permuta':'ok','A receber':'info','A pagar':'info','Pendente':'info','Em aberto':'info','Vencido':'bad','Atrasada':'bad','Cancelado':'warn','Cancelada':'warn'};
+  return '<span class="pill p-'+(m[st]||'info')+'">'+st+'</span>';
+}
+function table(cols,rows){
+  if(!rows.length)return '<p class="empty">Nada aqui ainda.</p>';
+  return '<table><thead><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(r=>'<tr>'+cols.map(c=>{const v=c[1](r);return c[2]?'<td class="n">'+v+'</td>':'<td>'+v+'</td>';}).join('')+'</tr>').join('')+'</tbody></table>';
+}
+function view(){
+  switch(tab){
+    case 'receber':return table([['Descrição',r=>r.desc],['Categoria',r=>r.cat],['Centro de custo',r=>r.cc],['Vencimento',r=>r.venc],['Valor',r=>brl(r.valor),1],['Situação',r=>pill(r.st)]],S.receber);
+    case 'pagar':return table([['Descrição',r=>r.desc],['Categoria',r=>r.cat],['Centro de custo',r=>r.cc],['Vencimento',r=>r.venc],['Valor',r=>brl(r.valor),1],['Situação',r=>pill(r.st)]],S.pagar);
+    case 'cc':return table([['Centro de custo',r=>r.nome],['Origem',r=>r.orig],['Recebido / a receber',r=>brl(sum(S.receber,r.nome)),1],['Custos',r=>brl(sum(S.pagar,r.nome)),1],['Margem até agora',r=>brl(sum(S.receber,r.nome)-sum(S.pagar,r.nome)),1]],S.cc)+'<p class="note">Cada placa vira um centro de custo: dá para ver o resultado de cada moto, com troca, peças e taxas separadas.</p>';
+    case 'clientes':return table([['Nome',r=>r.nome],['CPF',r=>r.doc],['Tipo',r=>r.tipo],['Origem',r=>r.origem]],S.clientes);
+    case 'asaas':return table([['Cobrança',r=>r.id],['Parcela',r=>r.parc],['Vencimento',r=>r.venc],['Valor',r=>brl(r.valor),1],['Multa + juros',r=>brl(r.juros),1],['Tarifa',r=>brl(r.tarifa),1],['Situação',r=>pill(r.st)]],S.asaas);
+    case 'baixas':return table([['Referência',r=>r.ref],['Principal',r=>brl(r.principal),1],['Multa + juros',r=>brl(r.juros),1],['Tarifa',r=>brl(r.tarifa),1],['Líquido no Asaas',r=>brl(r.liquido),1]],S.baixas);
+    case 'banco':return table([['Data',r=>r.data],['Histórico no extrato',r=>r.hist],['Valor',r=>brl(r.valor),1],['Casado com',r=>r.match],['Situação',r=>pill(r.st)]],S.banco);
+    case 'ficha':return table([['Placa',r=>r.placa],['Parcela',r=>r.parc],['Vencimento',r=>r.venc],['Situação na ficha',r=>pill(r.st)]],S.ficha);
+    case 'keys':{const k=Object.entries(S.keys);return table([['Chave do evento ou item',r=>'<span style="font-family:var(--mono);font-size:12px">'+r[0]+'</span>'],['Processado às',r=>r[1]]],k)+'<p class="note">Antes de criar qualquer coisa, a automação procura a chave aqui. Se o Autoconf ou o Asaas mandar o mesmo aviso de novo, nada é duplicado.</p>';}
+  }
+}
+function sum(arr,cc){const p=cc.split(' ')[0];return arr.filter(x=>x.cc===p&&x.st!=='Cancelado').reduce((s,x)=>s+x.valor,0);}
+function render(){
+  $('tabs').innerHTML=TABS.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]===tab?'on':'')+'">'+t[1]+'</button>').join('');
+  $('view').innerHTML=view();
+  const rec=S.receber.filter(x=>x.st==='Recebido').reduce((s,x)=>s+x.valor,0);
+  const ab=S.receber.filter(x=>x.st==='A receber').reduce((s,x)=>s+x.valor,0);
+  const pg=S.pagar.filter(x=>x.st==='A pagar').reduce((s,x)=>s+x.valor,0);
+  const dups=S.runs.filter(r=>r.cls==='dup').length;
+  $('kpis').innerHTML=[['Recebido',brl(rec)],['A receber',brl(ab)],['A pagar',brl(pg)],['Duplicidades evitadas',dups]].map(k=>'<div class="kpi"><span>'+k[0]+'</span><strong>'+k[1]+'</strong></div>').join('');
+  $('log').innerHTML=S.runs.length?S.runs.map(r=>'<div class="run '+r.cls+'"><h3>'+r.title+'</h3><div class="key">chave: '+r.key+'</div>'+r.nodes.map(n=>'<div class="node"><span class="ic">'+n.ic+'</span><span>'+n.txt+'</span></div>').join('')+'</div>').join(''):'<p class="empty">Nenhum evento ainda. Comece pela venda.</p>';
+  $('tok').innerHTML='Acesso à Conta Azul: token nº '+S.token.n+(S.tokenExpired?' <span class="pill p-bad">expirado</span>':' <span class="pill p-ok">válido</span>')+'<br>Renovação: automática antes de cada chamada que receber 401, sem ninguém precisar entrar de novo.';
+  const D=S.done;
+  $('b1').disabled=!!D.venda;$('b2a').disabled=!D.venda||D.troca;$('b2b').disabled=!!D.compra;$('b3').disabled=!D.compra||D.custo;
+  $('b4a').disabled=!D.venda||D.pago;$('b4b').disabled=!D.pago||D.transf;$('b5a').disabled=!D.venda||D.venceu;$('b5b').disabled=!D.venda||D.cancela;
+  $('t1').disabled=!S.last;$('t3').disabled=!!D.venda||S.failNext;
+  $('t3').textContent=S.failNext?'Falha armada para a venda':'Conta Azul fora do ar no meio da venda';
+  $('t2').disabled=S.tokenExpired;
+}
+function act(fn,t){return()=>{fn();if(t)tab=t;render();};}
+$('b1').onclick=act(venda,'receber');$('b2a').onclick=act(troca,'cc');$('b2b').onclick=act(compra,'pagar');
+$('b3').onclick=act(custo,'cc');$('b4a').onclick=act(pagar1,'baixas');$('b4b').onclick=act(transf,'banco');
+$('b5a').onclick=act(venceu,'ficha');$('b5b').onclick=act(cancela,'ficha');
+$('t1').onclick=()=>{S.last();tab='keys';render();};
+$('t2').onclick=()=>{S.tokenExpired=true;render();};
+$('t3').onclick=()=>{S.failNext=true;render();};
+$('reset').onclick=init;
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;render();}};
+init();
+})();
+</script>
+</body>
+</html>
